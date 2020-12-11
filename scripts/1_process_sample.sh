@@ -75,25 +75,18 @@ for ((REF_INDEX = 0 ; REF_INDEX < ${#REF_FASTA_ARRAY[@]} ; REF_INDEX++)); do
         -R $REF_FASTA -I ${SAMPLE}_${REF_NAME}_aligned.bam -O ${SAMPLE}_${REF_NAME}_alignment_metrics.tsv
     echo "### Collecting $REF_NAME alignment metrics ### - END: $(date)"
     
-    echo "### Getting meta data for $REF_NAME matches from BAM ### - START: $(date)"
-    samtools view  ${SAMPLE}_${REF_NAME}_aligned.bam $(samtools view -H ${SAMPLE}_${REF_NAME}_aligned.bam | grep -P "@SQ.+SN:chr" | \
-        cut -f 2 | sed 's/^SN://')| cut -f 1 | sort -u > ${SAMPLE}_any_mapping_to_${REF_NAME}_query_names.txt
-    # samtools view ${SAMPLE}_${REF_NAME}_aligned.bam $(samtools view -H ${SAMPLE}_${REF_NAME}_aligned.bam | grep -P "@SQ.+SN:chr..?\t" | \
-    #     cut -f 2 | sed 's/^SN://') | awk '$7=="="' | cut -f 1 | sort -u > ${SAMPLE}_both_mapping_to_${REF_NAME}_query_names.txt
-    echo "### Getting meta data for $REF_NAME matches from BAM ### - END: $(date)"
-
-    echo "### Filtering BAM for reads that don't match $REF_NAME ### - START: $(date)"
-    gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=4 -Xmx64g" FilterSamReads \
-        --FILTER excludeReadList -I ${SAMPLE}_${REF_NAME}_aligned.bam -O ${SAMPLE}_no_${REF_NAME}.bam \
-        -RLF ${SAMPLE}_any_mapping_to_${REF_NAME}_query_names.txt --VALIDATION_STRINGENCY SILENT
+    echo "### Filtering unaligned reads from $REF_NAME into a new BAM ### - START: $(date)"
+    samtools view -b -f 4 ${SAMPLE}_${REF_NAME}_aligned.bam > ${SAMPLE}_no_${REF_NAME}.bam
+    echo "### Filtering unaligned reads from $REF_NAME into a new BAM ### - END: $(date)"
+    
+    echo "### Converting unaligned reads from $REF_NAME from BAM to fastq ### - START: $(date)"
     gatk --java-options "-XX:+UseParallelGC -XX:ParallelGCThreads=4 -Xmx64g" SamToFastq -I ${SAMPLE}_no_${REF_NAME}.bam \
         -F ${SAMPLE}_no_${REF_NAME}${R1_SUFFIX} -F2 ${SAMPLE}_no_${REF_NAME}${R2_SUFFIX} --VALIDATION_STRINGENCY SILENT
-    echo "### Filtering BAM for reads that don't match $REF_NAME ### - END: $(date)"
+    echo "### Converting unaligned reads from $REF_NAME from BAM to fastq ### - START: $(date)"
     
     PREV_R1_FASTQ=${SAMPLE}_no_${REF_NAME}${R1_SUFFIX}
     PREV_R2_FASTQ=${SAMPLE}_no_${REF_NAME}${R2_SUFFIX}
     rm ${SAMPLE}_${REF_NAME}_R1.sai ${SAMPLE}_${REF_NAME}_R2.sai
-    rm ${SAMPLE}_any_mapping_to_${REF_NAME}_query_names.txt
     # rm ${SAMPLE}_no_${REF_NAME}.bam ${SAMPLE}_no_${REF_NAME}.bam.bai
 done
 
@@ -171,12 +164,11 @@ fi
 # for REF_NAME in ${REF_NAME_ARRAY[@]}; do
 #     rm ${SAMPLE}_${REF_NAME}_aligned.bam ${SAMPLE}_${REF_NAME}_aligned.bam.bai
 # done
-rm -r contigs_${SAMPLE} 
-rm ${SAMPLE}_contigs.fasta.amb ${SAMPLE}_contigs.fasta.ann ${SAMPLE}_contigs.fasta.bwt
-rm ${SAMPLE}_contigs.fasta.pac ${SAMPLE}_contigs.fasta.sa
-rm ${SAMPLE}_contig_aligned.bam*
-rm ${SAMPLE}_temp_contig_read_targets.txt
+# rm -r contigs_${SAMPLE} 
+# rm ${SAMPLE}_contigs.fasta.amb ${SAMPLE}_contigs.fasta.ann ${SAMPLE}_contigs.fasta.bwt
+# rm ${SAMPLE}_contigs.fasta.pac ${SAMPLE}_contigs.fasta.sa
+# rm ${SAMPLE}_contig_aligned.bam*
+# rm ${SAMPLE}_temp_contig_read_targets.txt
 # rm ${SAMPLE}_ref_filtered${R1_SUFFIX} ${SAMPLE}_ref_filtered${R2_SUFFIX}
-rm ${SAMPLE}_any_mapping_to_ref_filtered_query_names.txt
-rm ${SAMPLE}_ref_filtered_vs_kraken.tsv
+# rm ${SAMPLE}_ref_filtered_vs_kraken.tsv
 echo -e "END: $(date)\nRuntime: $(($(date +%s)-$START_TIME)) seconds"

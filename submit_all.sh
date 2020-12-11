@@ -369,7 +369,7 @@ elif [ $STEP -eq 3 ]; then
     for CONTIG_NUM in ${CONTIG_NUM_ARRAY[@]}; do
         for DB_TYPE in ${BLAST_DB_TYPES_ARRAY[@]}; do
             if [ ! -f ${IDENTIFY}_blast_results_${DB_TYPE}_${CONTIG_NUM}.json ]; then
-                echo -e "\tContig number $CONTIG_COUNT - ${IDENTIFY}_blast_results_${DB_TYPE}_${CONTIG_NUM}.json not found" >> $PIPELINE_STATUS
+                echo -e "\tLong contig file number $CONTIG_COUNT - ${IDENTIFY}_blast_results_${DB_TYPE}_${CONTIG_NUM}.json not found" >> $PIPELINE_STATUS
             fi
         done
         CONTIG_COUNT=$((CONTIG_COUNT+1))
@@ -418,7 +418,7 @@ elif [ $STEP -eq 3 ]; then
         --ncbi_annotations_dir $NCBI_ANNOTATIONS_DIR --contig_alignment_fraction_min $CONTIG_ALIGN_MINIMUM
     echo "### Processing contamination, Kraken results, BLAST results, and making final figures ### - END: $(date)" >> $PIPELINE_STATUS
     
-    rm ${IDENTIFY}.*.kraken_jtree.json
-    rm ${IDENTIFY}_blast_results_*.json long_contigs_*
+    # rm ${IDENTIFY}.*.kraken_jtree.json
+    # rm ${IDENTIFY}_blast_results_*.json long_contigs_*
     echo "END: $(date)" >> $PIPELINE_STATUS
 fi

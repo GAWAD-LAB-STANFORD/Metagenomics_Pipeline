@@ -64,7 +64,7 @@ for DB_TYPE in ${KRAKEN_DB_TYPES_ARRAY[@]}; do
     KRAKEN_REPORT_FILENAMES=( $(ls *_${DB_TYPE}_kraken_report.tsv) )
     for i in ${KRAKEN_REPORT_FILENAMES[@]}; do
         SAMPLE=$(echo $i | sed "s/_${DB_TYPE}_kraken_report.tsv//")
-        cat $i | sed 's/^ \+/'${SAMPLE}'\t/' | awk '$2>=1.00' >> ${PROJECT}.${DB_TYPE}.kraken_reports.tsv
+        cat $i | sed 's/^ \+/'${SAMPLE}'\t/' | awk '$4>=10.00' >> ${PROJECT}.${DB_TYPE}.kraken_reports.tsv
     done
 done
 KRAKEN_REPORT_FILENAMES=( $(ls *_kraken_report.tsv) )
@@ -87,8 +87,8 @@ head -n 1 ${CONTIG_READ_TARGETS_FILENAMES[0]} > ${PROJECT}.contig_read_targets.t
 for i in ${CONTIG_READ_TARGETS_FILENAMES[@]}; do tail -n +2 $i >> ${PROJECT}.contig_read_targets.tsv; done
 echo "Merged contig read targets" >> $PIPELINE_STATUS
 
-rm ${READ_COUNT_FILENAMES[@]} ${KRAKEN_REPORT_FILENAMES[@]}
-rm ${SUMMED_READ_TARGETS_FILENAMES[@]} ${CONTIG_READ_TARGETS_FILENAMES[@]}
-rm ${HUMAN_ALIGNMENT_METRICS_FILENAMES[@]} ${CONTIG_ALIGNMENT_METRICS_FILENAMES[@]}
+# rm ${READ_COUNT_FILENAMES[@]} ${KRAKEN_REPORT_FILENAMES[@]}
+# rm ${SUMMED_READ_TARGETS_FILENAMES[@]} ${CONTIG_READ_TARGETS_FILENAMES[@]}
+# rm ${HUMAN_ALIGNMENT_METRICS_FILENAMES[@]} ${CONTIG_ALIGNMENT_METRICS_FILENAMES[@]}
 echo "Deleted intermediate files" >> $PIPELINE_STATUS
 echo "### Summarizing metrics ### - END: $(date)" >> $PIPELINE_STATUS
