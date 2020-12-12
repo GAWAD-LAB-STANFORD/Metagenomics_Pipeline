@@ -33,8 +33,8 @@ option_list = list(
               help="REQUIRED", metavar="character"),
   make_option(c("--ncbi_annotations_dir"), type="character", default="0",
               help="optional [default = %default]", metavar="character"),
-  make_option(c("--contig_alignment_fraction_min"), type="double", default=0.9,
-              help="optional [default = %default]", metavar="double")
+  make_option(c("--contig_alignment_percent_min"), type="integer", default=90,
+              help="optional [default = %default]", metavar="number")
 ); 
 
 opt <- parse_args(OptionParser(option_list=option_list))
@@ -45,13 +45,13 @@ opt <- parse_args(OptionParser(option_list=option_list))
 #             contig_data_filename = "SC_Bacterial_PTA_Seq.contig_data.tsv",
 #             kraken_db_types = "microbial-plasmid-viral", kraken_jtree_suffix = ".kraken_jtree.json",
 #             blast_db_types = "nt-plasmid-viral", blast_results_suffix = ".blast_results.tsv",
-#             ncbi_annotations_dir = "0", contig_alignment_fraction_min = 0.9)
+#             ncbi_annotations_dir = "0", contig_alignment_percent_min = 90)
 
 if (is.null(opt$project) || is.null(opt$identify) || is.null(opt$sample_read_count_filename) || 
     is.null(opt$summed_read_targets_filename) || is.null(opt$contig_read_targets_filename) || 
     is.null(opt$contig_data_filename) || is.null(opt$kraken_db_types) ||
     is.null(opt$kraken_jtree_suffix) || is.null(opt$blast_db_types) || is.null(opt$blast_results_suffix) ||
-    is.null(opt$ncbi_annotations_dir) || is.null(opt$contig_alignment_fraction_min)) {
+    is.null(opt$ncbi_annotations_dir) || is.null(opt$contig_alignment_percent_min)) {
   stop("You must specify all required options. Use --help to get help.")
 }
 
@@ -414,7 +414,7 @@ for (i in 1:length(blast_db_types)) {
   if (file.exists(filename)) {
     df <- read.table(filename, sep="\t", header = TRUE, stringsAsFactors = FALSE, comment.char = "")
     all_alignments_df <- preprocess_blast_results(df, contig_data_df)
-    df <- filter(all_alignments_df, tophit_aln_query_fraction >= opt$contig_alignment_fraction_min)
+    df <- filter(all_alignments_df, tophit_aln_query_fraction >= (opt$contig_alignment_percent_min/100))
     if (nrow(df) > 0) {
       blast_results_df_list <- c(blast_results_df_list, list(df))
       heatmaps <- c(heatmaps, list(heatmap_for_all_samples(blast_results_df_list[[i]], taxonomic_variable_string_list[i])))

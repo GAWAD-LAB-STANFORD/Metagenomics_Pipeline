@@ -7,45 +7,42 @@ import sys
 import os
 import re
 
-contig_file_suffix = sys.argv[1]
-record_length_minimum = int(sys.argv[2])
-records_per_file = int(sys.argv[3])
-organized_contigs_prefix = sys.argv[4]
+
+identify = sys.argv[1]
+kraken_db_types = sys.argv[2].split("-")
+contig_file_suffix = sys.argv[3]
+record_length_minimum = int(sys.argv[4])
 pipeline_status_filename = sys.argv[5]
 
+
 pipeline_status_output = "Finding contigs of at least {} bases long\n".format(record_length_minimum)
-
 contigs = glob.glob("*{}".format(contig_file_suffix))
-long_records = []
+samples = []
 for contig in contigs:
-    sample = re.sub(contig_file_suffix, "", contig)
+    sample = contig.split(".")[0]
+    if sample not in samples:
+        samples.append(sample)
+    
+    
+for sample in samples:
+    long_contigs = []
     long_contig_count = 0
-    sample_records = list(SeqIO.parse(contig, "fasta"))
-    for record in sample_records:
-        if len(record) >= record_length_minimum:
-            long_contig_count += 1
-            record.id = "{}.{}".format(sample, record.id)
-            long_records.append(record)
-    pipeline_status_output += "\t{} long contigs found for sample {}\n".format(long_contig_count, sample)
+    total_contig_count = 0
+    pipeline_status_output += "{} sample\n".format(sample)
+    for db_type in kraken_db_types:
+        long_contig_db_count = 0
+        contigs = list(SeqIO.parse("{}.{}{}".format(sample, db_type, contig_file_suffix), "fasta"))
+        for contig in contigs:
+            if len(contig) >= record_length_minimum:
+                long_contig_db_count += 1
+                long_contigs.append(contig)
+        pipeline_status_output += "\t{} long records found from {} records of kraken db type {}\n".format(long_contig_db_count, len(contigs), db_type)
+        long_contig_count += long_contig_db_count
+        total_contig_count += len(contigs)
+    pipeline_status_output += "\t{} total long records found from {} total records\n".format(long_contig_count, total_contig_count)
+    SeqIO.write(long_contigs, "{}.{}.long_contigs.fasta".format(identify, sample), "fasta")
+    
 
-pipeline_status_output += "{} total long contigs found across all samples\n".format(len(long_records))
-
-file_count = 0
-if len(long_records) <= records_per_file:
-    file_count += 1
-    SeqIO.write(long_records, "{}{}.fasta".format(organized_contigs_prefix, 1), "fasta")
-else:
-    for end_index in range(records_per_file, len(long_records), records_per_file):
-        file_count += 1
-        SeqIO.write(long_records[end_index-records_per_file:end_index],
-            "{}{:.0f}.fasta".format(organized_contigs_prefix, file_count), "fasta")
-    if len(long_records) % records_per_file > 0:
-        file_count += 1
-        SeqIO.write(long_records[end_index:len(long_records)],
-            "{}{:.0f}.fasta".format(organized_contigs_prefix, file_count), "fasta")
-
-pipeline_status_output += "Split into {} files with {} records each\n".format(file_count, records_per_file)
 file1 = open(pipeline_status_filename, "a")
 file1.write(pipeline_status_output) 
 file1.close()
-        

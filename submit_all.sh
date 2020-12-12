@@ -12,15 +12,20 @@ Purpose: \n\t\
     This pipeline is built to identify bacterial, plasmid, and viral species from pair-end fastq.gz files and remove human contamination \n\n\
 Required arguments: -p/--project <arg> and either -f/--fastq_dir <arg> or -r/--results_dir <arg> \n\
 Optional arguments: -b/--run_dir <arg>, --sample_sheet <arg>, --R1_suffix <arg>, --R2_suffix <arg>, --err_out_dir <arg>, \n\t\
-    --skip_trimming, --skip_identify, --filter_rhesus, --only_identify, --contig_len_min <arg>, --contig_align_min <arg>, --slurm <arg> \n\
+    --skip_trimming, --filter_rhesus, --kraken_db_types <arg>, --skip_identify, --only_identify, \n\t\
+    --contig_len_min <arg>, --blast_db_types <arg>, --num_alignments <arg>, --perc_identity <arg>, --contig_align_min <arg>, --slurm <arg> \n\
 Defaults: \n\t\
     If no fastq_dir specified, uses results_dir \n\t\
     If no results_dir specified, makes new directory in fastq_dir \n\t\
     sample_sheet: SampleSheet.csv \n\t\
     R1_suffix: _L001_R1_001.fastq.gz or _R1_001.fastq.gz \n\t\
     R2_suffix: _L001_R2_001.fastq.gz or _R1_001.fastq.gz \n\t\
+    kraken_db_types: microbial-plasmid-viral \n\t\
     contig_len_min: 5000 \n\t\
-    contig_align_min: 0.9 \n\n\
+    blast_db_types: nt-plasmid-viral \n\t\
+    num_alignments: 100 \n\t\
+    perc_identity: 90 \n\t\
+    contig_align_min: 90 \n\n\
 Run after demultiplexing: \n\t\
     sh ${PIPELINE_DIR}/submit_all.sh --fastq_dir /oak/stanford/groups/cgawad/MRD_project/ --project MRD_project \n\n\
 Run with demultiplexing: \n\t\
@@ -32,10 +37,14 @@ For more information, read the README.md"
 # Reads in command line option arguments and assigns them to variables
 SKIP_TRIMMOMATIC=0
 FILTER_RHESUS=0
+KRAKEN_DB_TYPES="microbial-plasmid-viral"
 SKIP_IDENTIFY=0
 ONLY_IDENTIFY=0
 CONTIG_LENGTH_MINIMUM=5000
-CONTIG_ALIGN_MINIMUM=0.9
+BLAST_DB_TYPES="nt-plasmid-viral"
+NUM_ALIGNMENTS=100
+PERC_IDENTITY=90
+CONTIG_ALIGN_MINIMUM=90
 STEP=0
 DEPENDENCIES=()
 while [ "$1" != "" ]; do
@@ -74,6 +83,9 @@ while [ "$1" != "" ]; do
                                 ;;
         --filter_rhesus )       FILTER_RHESUS=1
                                 ;;
+        --kraken_db_types )     shift
+                                KRAKEN_DB_TYPES=$1
+                                ;;
         --skip_identify )       SKIP_IDENTIFY=1
                                 ;;
         --only_identify )       ONLY_IDENTIFY=1
@@ -83,6 +95,15 @@ while [ "$1" != "" ]; do
                                 ;;
         --contig_len_min )      shift
                                 CONTIG_LENGTH_MINIMUM=$1
+                                ;;
+        --blast_db_types )      shift
+                                BLAST_DB_TYPES=$1
+                                ;;
+        --num_alignments )      shift
+                                NUM_ALIGNMENTS=$1
+                                ;;
+        --perc_identity )       shift
+                                PERC_IDENTITY=$1
                                 ;;
         --contig_align_min )    shift
                                 CONTIG_ALIGN_MIN=$1
@@ -106,12 +127,9 @@ TOOLS_DIR="/oak/stanford/groups/cgawad/Sequencing_Analysis_Tools"
 REF_FASTA="${REFERENCE_DIR}/Homo_sapiens_assembly38.fasta"
 RHESUS_FASTA="/oak/stanford/groups/cgawad/Reference_Files/Macaca_mulattta_Rhesus_monkey_hg38/Macaca_mulatta_Rhesus_monkey_hg38.fasta"
 SCRIPT_DIR="${PIPELINE_DIR}/scripts"
-KRAKEN_DB_TYPES="microbial-plasmid-viral"
 KRAKEN_DB_DIR_PREFIX="/oak/stanford/groups/cgawad/Reference_Files/Kraken2_Fatfree_Databases/kraken2-fatfree-"
-BLAST_DB_TYPES="nt-plasmid-viral"
 NCBI_DB_DIR_PREFIX="/oak/stanford/groups/cgawad/Reference_Files/NCBI_RefSeq_Databases/ncbi_database_"
 NCBI_ANNOTATIONS_DIR="/oak/stanford/groups/cgawad/Reference_Files/NCBI_Annotations"
-CONTIGS_PER_BLAST_JOB=320
 
 # Ensure we have the requires variables set and set other variables
 if ([ -z $FASTQ_DIR ] && [ -z $RESULTS_DIR ]) || [ -z $PROJECT ] || [ -z $PIPELINE_DIR ]; then
@@ -166,6 +184,9 @@ fi
 if [ $FILTER_RHESUS -eq 1 ]; then
     OPTIONS+=( "--filter_rhesus" )
 fi
+if [ "$KRAKEN_DB_TYPES" != "microbial-plasmid-viral" ]; then
+    OPTIONS+=( "--kraken_db_types $KRAKEN_DB_TYPES" )
+fi
 if [ $SKIP_IDENTIFY -eq 1 ] && [ $ONLY_IDENTIFY -eq 1 ]; then
     echo "Variables not supplied correctly. Please specify either --skip_identify or --only_identify, not both. Exiting with code 1"
     exit 1
@@ -188,7 +209,16 @@ fi
 if [ $CONTIG_LENGTH_MINIMUM -ne 5000 ]; then
     OPTIONS+=( "--contig_len_min $CONTIG_LENGTH_MINIMUM" )
 fi
-if [ "$CONTIG_ALIGN_MINIMUM" = "0.9" ]; then
+if [ "$BLAST_DB_TYPES" != "nt-plasmid-viral" ]; then
+    OPTIONS+=( "--blast_db_types $BLAST_DB_TYPES" )
+fi
+if [ $NUM_ALIGNMENTS -ne 100 ]; then
+    OPTIONS+=( "--num_alignments $NUM_ALIGNMENTS" )
+fi
+if [ $PERC_IDENTITY -ne 90 ]; then
+    OPTIONS+=( "--perc_identity $PERC_IDENTITY" )
+fi
+if [ $CONTIG_ALIGN_MINIMUM -ne 90 ]; then
     OPTIONS+=( "--contig_align_min $CONTIG_ALIGN_MINIMUM" )
 fi
 
@@ -205,13 +235,33 @@ if [ "$TEMP_PIPELINE_DIR" = "$PIPELINE_DIR" ]; then
     if [ $FILTER_RHESUS -eq 1 ]; then
         echo "Filter rhesus - will remove reads that align to macaca mulatta rhesus monkey" >> $PIPELINE_STATUS
     fi
+    if [ "$BLAST_DB_TYPES" != "nt-plasmid-viral" ]; then
+        echo "Kraken db types: microbial-viral-plasmid (default)" >> $PIPELINE_STATUS
+    else
+        echo "Kraken db types: $KRAKEN_DB_TYPES" >> $PIPELINE_STATUS
+    fi
     if [ $CONTIG_LENGTH_MINIMUM -eq 5000 ]; then
         echo "Contig length minimum: 5000 (default)" >> $PIPELINE_STATUS
     else
         echo "Contig length minimum: $CONTIG_LENGTH_MINIMUM" >> $PIPELINE_STATUS
     fi
-    if [ "$CONTIG_ALIGN_MINIMUM" = "0.9" ]; then
-        echo "Contig align minimum: 0.9 (default)" >> $PIPELINE_STATUS
+    if [ "$BLAST_DB_TYPES" != "nt-plasmid-viral" ]; then
+        echo "Blast db types: nt-plasmid-viral (default)" >> $PIPELINE_STATUS
+    else
+        echo "Blast db types: $BLAST_DB_TYPES" >> $PIPELINE_STATUS
+    fi
+    if [ $NUM_ALIGNMENTS -eq 100 ]; then
+        echo "Num alignments: 100 (default)" >> $PIPELINE_STATUS
+    else
+        echo "Num alignments: $NUM_ALIGNMENTS" >> $PIPELINE_STATUS
+    fi
+    if [ $PERC_IDENTITY -eq 90 ]; then
+        echo "Perc identity: 90 (default)" >> $PIPELINE_STATUS
+    else
+        echo "Perc identity: $PERC_IDENTITY" >> $PIPELINE_STATUS
+    fi
+    if [ $CONTIG_ALIGN_MINIMUM -eq 90 ]; then
+        echo "Contig align minimum: 90 (default)" >> $PIPELINE_STATUS
     else
         echo "Contig align minimum: $CONTIG_ALIGN_MINIMUM" >> $PIPELINE_STATUS
     fi
@@ -266,7 +316,7 @@ if [ $STEP -eq 0 ]; then
         -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
         ${PIPELINE_DIR}/submit_all.sh --step1 ${OPTIONS[@]}
 elif [ $STEP -eq 1 ]; then
-    echo "### De novo assembling contigs and detecting contamination ### - START: $(date)" >> $PIPELINE_STATUS
+    echo "### De novo assembling contigs ### - START: $(date)" >> $PIPELINE_STATUS
     JOB_COUNT=${#SAMPLE_ARRAY[@]}
     if [ $FILTER_RHESUS -eq 1 ]; then
         REF_FASTA_STRING="${REF_FASTA}:${RHESUS_FASTA}"
@@ -293,18 +343,19 @@ elif [ $STEP -eq 1 ]; then
         -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
         ${PIPELINE_DIR}/submit_all.sh --step2 ${OPTIONS[@]}
 elif [ $STEP -eq 2 ] && [ $ONLY_IDENTIFY -eq 0 ]; then
+    KRAKEN_DB_TYPE_ARRAY=( $(echo $KRAKEN_DB_TYPES | sed 's/-/ /g') )
     SAMPLE_COUNT=1
     for SAMPLE in ${SAMPLE_ARRAY[@]}; do
-        if [ ! -f ${SAMPLE}_contigs.fasta ]; then
-            echo -e "\tSample number $SAMPLE_COUNT - ${SAMPLE}_contigs.fasta file not found" >> $PIPELINE_STATUS
+        if [ ! -f ${SAMPLE}_${KRAKEN_DB_TYPE_ARRAY[0]}_kraken_report.tsv ]; then
+            echo -e "\tSample number $SAMPLE_COUNT - ${SAMPLE}_${KRAKEN_DB_TYPE_ARRAY[0]}_kraken_report.tsv file not found" >> $PIPELINE_STATUS
         fi
         SAMPLE_COUNT=$((SAMPLE_COUNT+1))
     done
-    echo "### De novo assembling contigs and detecting contamination ### - END: $(date)" >> $PIPELINE_STATUS
+    echo "### De novo assembling contigs ### - END: $(date)" >> $PIPELINE_STATUS
     
     
-    ml R/4.0.2
-    bash ${SCRIPT_DIR}/summarize_metrics.sh $PIPELINE_STATUS $PROJECT $KRAKEN_DB_TYPES $RUN_DIR $SAMPLE_SHEET
+    ml R/4.0.2 ml python/3.6.1 py-pandas/0.23.0_py36
+    bash ${SCRIPT_DIR}/summarize_metrics.sh $PIPELINE_STATUS $PROJECT $KRAKEN_DB_TYPES $RUN_DIR $SAMPLE_SHEET $SCRIPT_DIR
     
     
     if [ $SKIP_IDENTIFY -eq 1 ]; then
@@ -316,7 +367,7 @@ fi
 
 
 if [ $STEP -eq 2 ] || [ $STEP -eq 3 ]; then
-    SAMPLE_ARRAY=( $(ls *_contigs.fasta | sed "s/_contigs.fasta//") )
+    SAMPLE_ARRAY=( $(ls *_kraken_contigs.fasta | sed "s/_kraken_contigs.fasta//") )
     if [ ${#SAMPLE_ARRAY[@]} -eq 0 ]; then
         echo "No contig fasta files found in the results directory. Exiting with code 1" >> $PIPELINE_STATUS
         echo "END: $(date)" >> $PIPELINE_STATUS
@@ -331,9 +382,10 @@ if [ $STEP -eq 2 ]; then
 
 
     echo "### Organzing contigs ### - START: $(date)" >> $PIPELINE_STATUS
-    python3 ${SCRIPT_DIR}/organize_contigs.py \
-        "_contigs.fasta" $CONTIG_LENGTH_MINIMUM $CONTIGS_PER_BLAST_JOB "${IDENTIFY}_long_contigs_" $PIPELINE_STATUS
-    if [ $(ls ${IDENTIFY}_long_contigs_* | wc -l) -eq 0 ]; then
+    SAMPLES_STRING=$( IFS=$':'; echo "${SAMPLE_ARRAY[*]}" )
+    python3 ${SCRIPT_DIR}/organize_contigs.py $IDENTIFY $KRAKEN_DB_TYPES \
+        "_kraken_contigs.fasta" $CONTIG_LENGTH_MINIMUM $PIPELINE_STATUS
+    if [ $(ls ${IDENTIFY}.*.long_contigs.fasta | wc -l) -eq 0 ]; then
         echo "No contigs longer than $CONTIG_LENGTH_MINIMUM. Exiting with code 1" >> $PIPELINE_STATUS
         echo "END: $(date)" >> $PIPELINE_STATUS
         exit 1
@@ -342,7 +394,7 @@ if [ $STEP -eq 2 ]; then
 
         
     echo "### BLAST aligning contigs ### - START: $(date)" >> $PIPELINE_STATUS
-    LONG_CONTIG_ARRAY=( $(ls ${IDENTIFY}_long_contigs_*) )
+    LONG_CONTIG_ARRAY=( $(ls ${IDENTIFY}.*.long_contigs.fasta) )
     JOB_COUNT=${#LONG_CONTIG_ARRAY[@]}
     echo "BLAST jobs to run: $JOB_COUNT" >> $PIPELINE_STATUS
     TEMP_ARRAY_INCREMENT=1000
@@ -354,7 +406,8 @@ if [ $STEP -eq 2 ]; then
         TEMP_LONG_CONTIGS_STRING=$( IFS=$':'; echo "${TEMP_LONG_CONTIG_ARRAY[*]}" )
         DEPENDENCIES+=( $(sbatch --parsable -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
             --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/2_blast_contigs.sh \
-            $RESULTS_DIR $TOOLS_DIR $BLAST_DB_TYPES $NCBI_DB_DIR_PREFIX $IDENTIFY $TEMP_LONG_CONTIGS_STRING) )
+            $RESULTS_DIR $TOOLS_DIR $BLAST_DB_TYPES $NCBI_DB_DIR_PREFIX $IDENTIFY \
+            $NUM_ALIGNMENTS $PERC_IDENTITY $TEMP_LONG_CONTIGS_STRING) )
         TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
     done
     sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
@@ -362,18 +415,18 @@ if [ $STEP -eq 2 ]; then
         ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]}
 elif [ $STEP -eq 3 ]; then
     BLAST_DB_TYPES_ARRAY=( $(echo $BLAST_DB_TYPES | sed 's/-/ /g') )
-    BLAST_RESULTS_COUNT=$(ls ${IDENTIFY}_blast_results_* | wc -l)
-    CONTIG_NUM_ARRAY=( $(ls ${IDENTIFY}_long_contigs_* | sed "s/${IDENTIFY}_long_contigs_//" | sed "s/.fasta//") )
-    MAX_RESULTS=$(echo ${#CONTIG_NUM_ARRAY[@]} ${#BLAST_DB_TYPES_ARRAY[@]} | awk '{ print $1 * $2 }')
-    CONTIG_COUNT=1
-    for CONTIG_NUM in ${CONTIG_NUM_ARRAY[@]}; do
+    BLAST_RESULTS_COUNT=$(ls ${IDENTIFY}.*.blast_results_* | wc -l)
+    SAMPLE_COUNT=1
+    for SAMPLE in ${SAMPLE_ARRAY[@]}; do
         for DB_TYPE in ${BLAST_DB_TYPES_ARRAY[@]}; do
-            if [ ! -f ${IDENTIFY}_blast_results_${DB_TYPE}_${CONTIG_NUM}.json ]; then
-                echo -e "\tLong contig file number $CONTIG_COUNT - ${IDENTIFY}_blast_results_${DB_TYPE}_${CONTIG_NUM}.json not found" >> $PIPELINE_STATUS
+            if [ ! -f ${IDENTIFY}.${SAMPLE}.blast_results_${DB_TYPE}.json ]; then
+                echo -e "\tSample number $SAMPLE_COUNT - ${IDENTIFY}.${SAMPLE}.blast_results_${DB_TYPE}.json file not found" >> $PIPELINE_STATUS
             fi
         done
-        CONTIG_COUNT=$((CONTIG_COUNT+1))
-    done 
+        SAMPLE_COUNT=$((SAMPLE_COUNT+1))
+    done
+    BLAST_RESULTS_COUNT=$(ls ${IDENTIFY}.blast_results_* | wc -l)
+    MAX_RESULTS=$(echo ${#SAMPLE_ARRAY[@]} ${#BLAST_DB_TYPES_ARRAY[@]} | awk '{ print $1 * $2 }')
     if [ $BLAST_RESULTS_COUNT -eq 0 ]; then
         echo "No BLAST results found. Exiting with code 1" >> $PIPELINE_STATUS
         echo "END: $(date)" >> $PIPELINE_STATUS
@@ -388,8 +441,8 @@ elif [ $STEP -eq 3 ]; then
     echo "### Parsing BLAST results ### - START: $(date)" >> $PIPELINE_STATUS
     BLAST_DB_TYPES_ARRAY=( $(echo $BLAST_DB_TYPES | sed 's/-/ /g') )
     for DB_TYPE in ${BLAST_DB_TYPES_ARRAY[@]}; do
-        python3 ${SCRIPT_DIR}/parse_blast_results.py $DB_TYPE \
-            ${IDENTIFY}_blast_results_${DB_TYPE}_ ${IDENTIFY}.${DB_TYPE}.blast_results.tsv $PIPELINE_STATUS
+        python3 ${SCRIPT_DIR}/merge_kraken_blast.py $PROJECT $IDENTIFY $DB_TYPE \
+            .blast_results_${DB_TYPE}.json $KRAKEN_DB_TYPES $PIPELINE_STATUS
     done
     echo "### Parsing BLAST results ### - END: $(date)" >> $PIPELINE_STATUS
     
@@ -405,20 +458,20 @@ elif [ $STEP -eq 3 ]; then
     echo "### Converting Kraken reports to TSV ### - END: $(date)" >> $PIPELINE_STATUS
     
 
-    ml R/4.0.2
-    echo "### Processing contamination, Kraken results, BLAST results, and making final figures ### - START: $(date)" >> $PIPELINE_STATUS
-    Rscript ${SCRIPT_DIR}/analyze_and_plot_results.R \
-        --project $PROJECT --identify $IDENTIFY \
-        --sample_read_count_filename ${PROJECT}.sample_read_counts.tsv \
-        --summed_read_targets_filename ${PROJECT}.summed_read_targets.tsv \
-        --contig_read_targets_filename ${PROJECT}.contig_read_targets.tsv \
-        --contig_data_filename ${PROJECT}.contig_data.tsv \
-        --kraken_db_types $KRAKEN_DB_TYPES --kraken_jtree_suffix ".kraken_jtree.json" \
-        --blast_db_types $BLAST_DB_TYPES --blast_results_suffix ".blast_results.tsv" \
-        --ncbi_annotations_dir $NCBI_ANNOTATIONS_DIR --contig_alignment_fraction_min $CONTIG_ALIGN_MINIMUM
-    echo "### Processing contamination, Kraken results, BLAST results, and making final figures ### - END: $(date)" >> $PIPELINE_STATUS
+    # ml R/4.0.2
+    # echo "### Processing contamination, Kraken results, BLAST results, and making final figures ### - START: $(date)" >> $PIPELINE_STATUS
+    # Rscript ${SCRIPT_DIR}/analyze_and_plot_results.R \
+    #     --project $PROJECT --identify $IDENTIFY \
+    #     --sample_read_count_filename ${PROJECT}.sample_read_counts.tsv \
+    #     --summed_read_targets_filename ${PROJECT}.summed_read_targets.tsv \
+    #     --contig_read_targets_filename ${PROJECT}.contig_read_targets.tsv \
+    #     --contig_data_filename ${PROJECT}.contig_data.tsv \
+    #     --kraken_db_types $KRAKEN_DB_TYPES --kraken_jtree_suffix ".kraken_jtree.json" \
+    #     --blast_db_types $BLAST_DB_TYPES --blast_results_suffix ".blast_results.tsv" \
+    #     --ncbi_annotations_dir $NCBI_ANNOTATIONS_DIR --contig_alignment_percent_min $CONTIG_ALIGN_MINIMUM
+    # echo "### Processing contamination, Kraken results, BLAST results, and making final figures ### - END: $(date)" >> $PIPELINE_STATUS
     
-    # rm ${IDENTIFY}.*.kraken_jtree.json
+    rm ${IDENTIFY}.*.kraken_jtree.json
     # rm ${IDENTIFY}_blast_results_*.json long_contigs_*
     echo "END: $(date)" >> $PIPELINE_STATUS
 fi

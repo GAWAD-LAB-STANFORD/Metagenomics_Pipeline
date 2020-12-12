@@ -4,6 +4,7 @@ PROJECT=$2
 KRAKEN_DB_TYPES=$3
 RUN_DIR=$4
 SAMPLE_SHEET=$5
+SCRIPT_DIR=$6
 
 echo "### Summarizing metrics ### - START: $(date)" >> $PIPELINE_STATUS
 SAMPLE_READ_COUNTS="${PROJECT}.sample_read_counts.tsv"
@@ -35,29 +36,7 @@ if [ ! -z $RUN_DIR ]; then
     fi
 fi
 
-HUMAN_ALIGNMENT_METRICS_FILENAMES=( $(ls *_human_alignment_metrics.tsv) )
-echo -e sample"\t"$(head -n 7 ${HUMAN_ALIGNMENT_METRICS_FILENAMES[0]} | tail -n 1) | sed 's/ /\t/g' > ${PROJECT}.human_alignment_metrics.tsv
-for i in ${HUMAN_ALIGNMENT_METRICS_FILENAMES[@]}; do 
-    SAMPLE=$(echo $i | sed "s/_human_alignment_metrics.tsv//")
-    R1=$(head -n 8 $i | tail -n 1)
-    R2=$(head -n 9 $i | tail -n 1)
-    PAIR=$(head -n 10 $i | tail -n 1)
-    echo -e "$SAMPLE\t$R1\n$SAMPLE\t$R2\n$SAMPLE\t$PAIR"
-done | sed 's/ /\t/g' >> ${PROJECT}.human_alignment_metrics.tsv
-echo "Merged human alignment metrics" >> $PIPELINE_STATUS
-
-CONTIG_ALIGNMENT_METRICS_FILENAMES=( $(ls *_contig_alignment_metrics.tsv) )
-echo -e sample"\t"$(head -n 7 ${CONTIG_ALIGNMENT_METRICS_FILENAMES[0]} | tail -n 1) | sed 's/ /\t/g' > ${PROJECT}.contig_alignment_metrics.tsv
-for i in ${CONTIG_ALIGNMENT_METRICS_FILENAMES[@]}; do 
-    SAMPLE=$(echo $i | sed "s/_contig_alignment_metrics.tsv//")
-    R1=$(head -n 8 $i | tail -n 1)
-    R2=$(head -n 9 $i | tail -n 1)
-    PAIR=$(head -n 10 $i | tail -n 1)
-    echo -e "$SAMPLE\t$R1\n$SAMPLE\t$R2\n$SAMPLE\t$PAIR"
-done | sed 's/ /\t/g' >> ${PROJECT}.contig_alignment_metrics.tsv
-echo "Merged contig alignment metrics" >> $PIPELINE_STATUS
-
-KRAKEN_DB_TYPES_ARRAY=( $(echo $KRAKEN_DB_TYPES | sed 's/-/ /g') )
+KRAKEN_DB_TYPE_ARRAY=( $(echo $KRAKEN_DB_TYPES | sed 's/-/ /g') )
 for DB_TYPE in ${KRAKEN_DB_TYPES_ARRAY[@]}; do
     echo -e "sample\tpercent_fragments_covered\tfragments_covered\tfragments_assigned\trank_code\ttaxid\tsciname" > \
         ${PROJECT}.${DB_TYPE}.kraken_reports.tsv
@@ -66,29 +45,12 @@ for DB_TYPE in ${KRAKEN_DB_TYPES_ARRAY[@]}; do
         SAMPLE=$(echo $i | sed "s/_${DB_TYPE}_kraken_report.tsv//")
         cat $i | sed 's/^ \+/'${SAMPLE}'\t/' | awk '$4>=10.00' >> ${PROJECT}.${DB_TYPE}.kraken_reports.tsv
     done
+    KRAKEN_TARGET_FILENAMES=( $(ls *${DB_TYPE}_kraken_contig_read_targets.tsv) )
+    python3 ${SCRIPT_DIR}/summarize_contig_read_targets.py $PROJECT $KRAKEN_DB_TYPES
+    
+    rm ${KRAKEN_REPORT_FILENAMES[@]} ${KRAKEN_TARGET_FILENAMES[@]}
 done
-KRAKEN_REPORT_FILENAMES=( $(ls *_kraken_report.tsv) )
-echo "Merged kraken reports" >> $PIPELINE_STATUS
+echo "Merged kraken reports and contig reads" >> $PIPELINE_STATUS
 
-echo -e "sample\tfasta_header" > ${PROJECT}.contig_data.tsv
-CONTIGS_FILENAMES=( $(ls *_contigs.fasta) )
-for i in ${CONTIGS_FILENAMES[@]}; do 
-    grep ">" $i | xargs -i echo -e $(echo $i | sed "s/_contigs.fasta//")"\t"{} >> ${PROJECT}.contig_data.tsv
-done
-echo "Merged contigs" >> $PIPELINE_STATUS
-
-SUMMED_READ_TARGETS_FILENAMES=( $(ls *_summed_read_targets.tsv) )
-head -n 1 ${SUMMED_READ_TARGETS_FILENAMES[0]} > ${PROJECT}.summed_read_targets.tsv
-for i in ${SUMMED_READ_TARGETS_FILENAMES[@]}; do sed -n 2p $i >> ${PROJECT}.summed_read_targets.tsv; done
-echo "Merged summarized read targets" >> $PIPELINE_STATUS
-
-CONTIG_READ_TARGETS_FILENAMES=( $(ls *_contig_read_targets.tsv) )
-head -n 1 ${CONTIG_READ_TARGETS_FILENAMES[0]} > ${PROJECT}.contig_read_targets.tsv
-for i in ${CONTIG_READ_TARGETS_FILENAMES[@]}; do tail -n +2 $i >> ${PROJECT}.contig_read_targets.tsv; done
-echo "Merged contig read targets" >> $PIPELINE_STATUS
-
-# rm ${READ_COUNT_FILENAMES[@]} ${KRAKEN_REPORT_FILENAMES[@]}
-# rm ${SUMMED_READ_TARGETS_FILENAMES[@]} ${CONTIG_READ_TARGETS_FILENAMES[@]}
-# rm ${HUMAN_ALIGNMENT_METRICS_FILENAMES[@]} ${CONTIG_ALIGNMENT_METRICS_FILENAMES[@]}
-echo "Deleted intermediate files" >> $PIPELINE_STATUS
+rm ${READ_COUNT_FILENAMES[@]}
 echo "### Summarizing metrics ### - END: $(date)" >> $PIPELINE_STATUS
