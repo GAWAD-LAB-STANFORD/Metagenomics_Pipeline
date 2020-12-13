@@ -40,7 +40,8 @@ for sample in samples:
         long_contig_count += long_contig_db_count
         total_contig_count += len(contigs)
     pipeline_status_output += "\t{} total long records found from {} total records\n".format(long_contig_count, total_contig_count)
-    SeqIO.write(long_contigs, "{}.{}.long_contigs.fasta".format(identify, sample), "fasta")
+    if len(long_contigs) > 0:
+        SeqIO.write(long_contigs, "{}.{}.long_contigs.fasta".format(identify, sample), "fasta")
     
 
 file1 = open(pipeline_status_filename, "a")
