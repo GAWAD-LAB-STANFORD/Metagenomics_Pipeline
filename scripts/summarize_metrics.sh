@@ -38,15 +38,17 @@ fi
 
 KRAKEN_DB_TYPE_ARRAY=( $(echo $KRAKEN_DB_TYPES | sed 's/-/ /g') )
 for DB_TYPE in ${KRAKEN_DB_TYPE_ARRAY[@]}; do
+    KRAKEN_REPORT_FILENAMES=( $(ls *_${DB_TYPE}_kraken_report.tsv) )
     echo -e "sample\tpercent_fragments_covered\tfragments_covered\tfragments_assigned\trank_code\ttaxid\tsciname" > \
         ${PROJECT}.${DB_TYPE}.kraken_reports.tsv
-    KRAKEN_REPORT_FILENAMES=( $(ls *_${DB_TYPE}_kraken_report.tsv) )
     for i in ${KRAKEN_REPORT_FILENAMES[@]}; do
         SAMPLE=$(echo $i | sed "s/_${DB_TYPE}_kraken_report.tsv//")
         cat $i | sed 's/^ \+/'${SAMPLE}'\t/' | awk '$4>=10.00' >> ${PROJECT}.${DB_TYPE}.kraken_reports.tsv
     done
-    KRAKEN_TARGET_FILENAMES=( $(ls *${DB_TYPE}_kraken_contig_read_targets.tsv) )
-    python3 ${SCRIPT_DIR}/summarize_contig_read_targets.py $PROJECT $DB_TYPE
+    
+    KRAKEN_TARGET_FILENAMES=( $(ls *.${DB_TYPE}_kraken_contig_read_targets.tsv) )
+    echo -e "sample\tcontig\tcontig_reads" > ${PROJECT}.${DB_TYPE}.kraken_contig_read_targets.tsv
+    cat ${KRAKEN_TARGET_FILENAMES[@]} >> ${PROJECT}.${DB_TYPE}.kraken_contig_read_targets.tsv
     
     rm ${KRAKEN_REPORT_FILENAMES[@]} ${KRAKEN_TARGET_FILENAMES[@]}
 done
