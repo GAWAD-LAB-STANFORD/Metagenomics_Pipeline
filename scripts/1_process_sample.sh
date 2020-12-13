@@ -114,7 +114,7 @@ export PATH=${TOOLS_DIR}/kraken2-2.0.8-beta:$PATH
 samtools view ${SAMPLE}_ref_filtered.bam > ${SAMPLE}_ref_filtered.sam
 for DB_TYPE in ${KRAKEN_DB_TYPE_ARRAY[@]}; do
     echo "### Identifying matches between unaligned reads and kraken2 $DB_TYPE database ### - START: $(date)"
-    kraken2 --db ${KRAKEN_DB_DIR_PREFIX}${DB_TYPE} --threads 4 --output ${SAMPLE}_${DB_TYPE}_ref_filtered_vs_kraken.tsv --paired --gzip-compressed \
+    kraken2 --db ${KRAKEN_DB_DIR_PREFIX}${DB_TYPE} --threads 4 --output ${SAMPLE}_${DB_TYPE}_kraken_vs_ref_filtered.tsv --paired --gzip-compressed \
         --report ${SAMPLE}_${DB_TYPE}_kraken_report.tsv ${SAMPLE}_ref_filtered${R1_SUFFIX} ${SAMPLE}_ref_filtered${R2_SUFFIX}
     echo "### Identifying matches between unaligned reads and kraken2 $DB_TYPE database ### - END: $(date)"
     
@@ -129,7 +129,7 @@ for DB_TYPE in ${KRAKEN_DB_TYPE_ARRAY[@]}; do
         SPECIES_ID=$(sed "${SPECIES_NUM}q;d" ${SAMPLE}_${DB_TYPE}_kraken_species.tsv | cut -f 5)
         SPECIES=$(sed "${SPECIES_NUM}q;d" ${SAMPLE}_${DB_TYPE}_kraken_species.tsv | cut -f 6 | sed "s/^[ ]*//")
         echo -e "Species number $SPECIES_NUM\nSpecies ID $SPECIES_ID"
-        grep $SPECIES_ID ${SAMPLE}_${DB_TYPE}_ref_filtered_vs_kraken.tsv | cut -f 2 > ${SAMPLE}_${DB_TYPE}_kraken_${SPECIES_ID}_read_headers.tsv
+        grep $SPECIES_ID ${SAMPLE}_${DB_TYPE}_kraken_vs_ref_filtered.tsv | cut -f 2 > ${SAMPLE}_${DB_TYPE}_kraken_${SPECIES_ID}_read_headers.tsv
         echo "Species read headers filtered"
         
         grep -wFf ${SAMPLE}_${DB_TYPE}_kraken_${SPECIES_ID}_read_headers.tsv ${SAMPLE}_ref_filtered.sam > ${SAMPLE}_${DB_TYPE}_kraken_${SPECIES_ID}.sam
@@ -153,18 +153,18 @@ for DB_TYPE in ${KRAKEN_DB_TYPE_ARRAY[@]}; do
             samtools view -b - | samtools sort -o ${SAMPLE}.${SPECIES_ID}_${DB_TYPE}_kraken_contig_aligned.bam -
         echo "Aligned reads to contigs"
         
-        echo -e "sample\tcontig" > ${SAMPLE}.${SPECIES_ID}_${DB_TYPE}_kraken_contig_read_targets.tsv
         samtools view ${SAMPLE}.${SPECIES_ID}_${DB_TYPE}_kraken_contig_aligned.bam | cut -f 3 | \
             grep "NODE" > ${SAMPLE}.${SPECIES_ID}_${DB_TYPE}_kraken_temp_contig_read_targets.txt
         printf "${SAMPLE}\n%0.s" $(seq $(cat ${SAMPLE}.${SPECIES_ID}_${DB_TYPE}_kraken_temp_contig_read_targets.txt | wc -l)) | \
             paste - ${SAMPLE}.${SPECIES_ID}_${DB_TYPE}_kraken_temp_contig_read_targets.txt \
-            >> ${SAMPLE}.${SPECIES_ID}_${DB_TYPE}_kraken_contig_read_targets.tsv
+            > ${SAMPLE}.${SPECIES_ID}_${DB_TYPE}_kraken_contig_read_targets.tsv
         echo "Matched reads to contigs"
             
         cat temp_${SAMPLE}.${SPECIES_ID}_${DB_TYPE}_kraken_contigs.fasta | \
             sed "s/>/>${SAMPLE}.${SPECIES_ID}.${SPECIES}.${DB_TYPE}./" > ${SAMPLE}.${SPECIES_ID}_${DB_TYPE}_kraken_contigs.fasta
         echo "Contigs renamed"
         
+        rm ${SAMPLE}_${DB_TYPE}_kraken_vs_ref_filtered.tsv
         rm ${SAMPLE}_${DB_TYPE}_kraken_${SPECIES_ID}_read_headers.tsv
         rm ${SAMPLE}_${DB_TYPE}_kraken_${SPECIES_ID}.sam
         rm ${SAMPLE}_${DB_TYPE}_kraken_${SPECIES_ID}${R1_SUFFIX} ${SAMPLE}_${DB_TYPE}_kraken_${SPECIES_ID}${R2_SUFFIX}
@@ -181,11 +181,12 @@ for DB_TYPE in ${KRAKEN_DB_TYPE_ARRAY[@]}; do
     echo "${#CONTIG_FILENAMES[@]} species files consolidated"
     cat ${CONTIG_FILENAMES[@]} > ${SAMPLE}.${DB_TYPE}_kraken_contigs.fasta
     
+    echo -e "sample\tcontig" > ${SAMPLE}.${DB_TYPE}_kraken_contig_read_targets.tsv
     READ_TARGET_FILENAMES=( $(ls ${SAMPLE}.*_${DB_TYPE}_kraken_contig_read_targets.tsv) )
-    cat ${READ_TARGET_FILENAMES[@]} > ${SAMPLE}.${DB_TYPE}_kraken_contig_read_targets.tsv
+    cat ${READ_TARGET_FILENAMES[@]} >> ${SAMPLE}.${DB_TYPE}_kraken_contig_read_targets.tsv
     
-    rm ${CONTIG_FILENAMES[@]}
-    rm ${READ_TARGET_FILENAMES[@]}
+    rm ${CONTIG_FILENAMES[@]} ${READ_TARGET_FILENAMES[@]}
+    rm ${SAMPLE}_${DB_TYPE}_kraken_species.tsv
     echo "### Consolidating final species files for $DB_TYPE results ### - END: $(date)"
 done
 rm ${SAMPLE}_ref_filtered.sam

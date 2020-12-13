@@ -2,9 +2,9 @@
 PIPELINE_STATUS=$1
 PROJECT=$2
 KRAKEN_DB_TYPES=$3
-RUN_DIR=$4
-SAMPLE_SHEET=$5
-SCRIPT_DIR=$6
+SCRIPT_DIR=$4
+RUN_DIR=$5
+SAMPLE_SHEET=$6
 
 echo "### Summarizing metrics ### - START: $(date)" >> $PIPELINE_STATUS
 SAMPLE_READ_COUNTS="${PROJECT}.sample_read_counts.tsv"
@@ -37,7 +37,7 @@ if [ ! -z $RUN_DIR ]; then
 fi
 
 KRAKEN_DB_TYPE_ARRAY=( $(echo $KRAKEN_DB_TYPES | sed 's/-/ /g') )
-for DB_TYPE in ${KRAKEN_DB_TYPES_ARRAY[@]}; do
+for DB_TYPE in ${KRAKEN_DB_TYPE_ARRAY[@]}; do
     echo -e "sample\tpercent_fragments_covered\tfragments_covered\tfragments_assigned\trank_code\ttaxid\tsciname" > \
         ${PROJECT}.${DB_TYPE}.kraken_reports.tsv
     KRAKEN_REPORT_FILENAMES=( $(ls *_${DB_TYPE}_kraken_report.tsv) )
@@ -46,7 +46,7 @@ for DB_TYPE in ${KRAKEN_DB_TYPES_ARRAY[@]}; do
         cat $i | sed 's/^ \+/'${SAMPLE}'\t/' | awk '$4>=10.00' >> ${PROJECT}.${DB_TYPE}.kraken_reports.tsv
     done
     KRAKEN_TARGET_FILENAMES=( $(ls *${DB_TYPE}_kraken_contig_read_targets.tsv) )
-    python3 ${SCRIPT_DIR}/summarize_contig_read_targets.py $PROJECT $KRAKEN_DB_TYPES
+    python3 ${SCRIPT_DIR}/summarize_contig_read_targets.py $PROJECT $DB_TYPE
     
     rm ${KRAKEN_REPORT_FILENAMES[@]} ${KRAKEN_TARGET_FILENAMES[@]}
 done

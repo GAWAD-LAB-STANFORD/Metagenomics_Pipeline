@@ -235,7 +235,7 @@ if [ "$TEMP_PIPELINE_DIR" = "$PIPELINE_DIR" ]; then
     if [ $FILTER_RHESUS -eq 1 ]; then
         echo "Filter rhesus - will remove reads that align to macaca mulatta rhesus monkey" >> $PIPELINE_STATUS
     fi
-    if [ "$BLAST_DB_TYPES" != "nt-plasmid-viral" ]; then
+    if [ "$BLAST_DB_TYPES" = "nt-plasmid-viral" ]; then
         echo "Kraken db types: microbial-viral-plasmid (default)" >> $PIPELINE_STATUS
     else
         echo "Kraken db types: $KRAKEN_DB_TYPES" >> $PIPELINE_STATUS
@@ -245,7 +245,7 @@ if [ "$TEMP_PIPELINE_DIR" = "$PIPELINE_DIR" ]; then
     else
         echo "Contig length minimum: $CONTIG_LENGTH_MINIMUM" >> $PIPELINE_STATUS
     fi
-    if [ "$BLAST_DB_TYPES" != "nt-plasmid-viral" ]; then
+    if [ "$BLAST_DB_TYPES" = "nt-plasmid-viral" ]; then
         echo "Blast db types: nt-plasmid-viral (default)" >> $PIPELINE_STATUS
     else
         echo "Blast db types: $BLAST_DB_TYPES" >> $PIPELINE_STATUS
@@ -354,8 +354,8 @@ elif [ $STEP -eq 2 ] && [ $ONLY_IDENTIFY -eq 0 ]; then
     echo "### De novo assembling contigs ### - END: $(date)" >> $PIPELINE_STATUS
     
     
-    ml R/4.0.2 ml python/3.6.1 py-pandas/0.23.0_py36
-    bash ${SCRIPT_DIR}/summarize_metrics.sh $PIPELINE_STATUS $PROJECT $KRAKEN_DB_TYPES $RUN_DIR $SAMPLE_SHEET $SCRIPT_DIR
+    ml R/4.0.2 python/3.6.1 py-pandas/0.23.0_py36
+    bash ${SCRIPT_DIR}/summarize_metrics.sh $PIPELINE_STATUS $PROJECT $KRAKEN_DB_TYPES $SCRIPT_DIR $RUN_DIR $SAMPLE_SHEET
     
     
     if [ $SKIP_IDENTIFY -eq 1 ]; then
@@ -415,7 +415,6 @@ if [ $STEP -eq 2 ]; then
         ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]}
 elif [ $STEP -eq 3 ]; then
     BLAST_DB_TYPES_ARRAY=( $(echo $BLAST_DB_TYPES | sed 's/-/ /g') )
-    BLAST_RESULTS_COUNT=$(ls ${IDENTIFY}.*.blast_results_* | wc -l)
     SAMPLE_COUNT=1
     for SAMPLE in ${SAMPLE_ARRAY[@]}; do
         for DB_TYPE in ${BLAST_DB_TYPES_ARRAY[@]}; do
@@ -425,7 +424,7 @@ elif [ $STEP -eq 3 ]; then
         done
         SAMPLE_COUNT=$((SAMPLE_COUNT+1))
     done
-    BLAST_RESULTS_COUNT=$(ls ${IDENTIFY}.blast_results_* | wc -l)
+    BLAST_RESULTS_COUNT=$(ls ${IDENTIFY}.*.blast_results_* | wc -l)
     MAX_RESULTS=$(echo ${#SAMPLE_ARRAY[@]} ${#BLAST_DB_TYPES_ARRAY[@]} | awk '{ print $1 * $2 }')
     if [ $BLAST_RESULTS_COUNT -eq 0 ]; then
         echo "No BLAST results found. Exiting with code 1" >> $PIPELINE_STATUS
@@ -472,6 +471,6 @@ elif [ $STEP -eq 3 ]; then
     # echo "### Processing contamination, Kraken results, BLAST results, and making final figures ### - END: $(date)" >> $PIPELINE_STATUS
     
     rm ${IDENTIFY}.*.kraken_jtree.json
-    # rm ${IDENTIFY}_blast_results_*.json long_contigs_*
+    rm ${IDENTIFY}.*.blast_results_*.json ${IDENTIFY}.*.long_contigs.fasta
     echo "END: $(date)" >> $PIPELINE_STATUS
 fi

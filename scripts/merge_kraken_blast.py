@@ -83,10 +83,12 @@ if len(blast_hits_list) > 0:
     contig_reads_df = pd.DataFrame(columns=['sample', 'contig', 'contig_reads'])
     # For each kraken database type, perform the following steps
     for kraken_db in kraken_db_types:
+        # Load in reads per contig data
         new_contig_reads_df = pd.read_csv("{}.{}.kraken_contig_read_targets.tsv".format(project, kraken_db), sep="\t")
         contig_reads_df = contig_reads_df.append(new_contig_reads_df, ignore_index=True)
         
         
+        # Determine taxonomic information for each species
         kraken_df = pd.read_csv("{}.{}.kraken_reports.tsv".format(project, kraken_db), sep="\t")
         kraken_species_list = []
         domain, kingdom, phylum, k_class, order, family, genus = '', '', '', '', '', '', ''
@@ -111,8 +113,8 @@ if len(blast_hits_list) > 0:
                 new_species = row.tolist() + [domain.strip(), kingdom.strip(), phylum.strip(), k_class.strip(), order.strip(), family.strip(), genus.strip(), kraken_db]
                 new_species[6] = new_species[6].strip()
                 kraken_species_list.append(new_species)
-            
-            
+        
+        
         new_species_df = pd.DataFrame(kraken_species_list, columns=['sample', 'kraken_percent_fragments_covered', 
             'kraken_fragments_covered', 'kraken_fragments_assigned', 'rank_code', 'kraken_species_id', 'kraken_species', 
             'kraken_domain', 'kraken_kingdom', 'kraken_phylum', 'kraken_class', 'kraken_order', 'kraken_family', 
@@ -121,6 +123,7 @@ if len(blast_hits_list) > 0:
         kraken_species_df = kraken_species_df.append(new_species_df, ignore_index=True)
     
     
+    # Ensure columns that will be compared are of the same data type
     contig_reads_df['sample'] = contig_reads_df['sample'].astype(str)
     kraken_species_df['sample'] = kraken_species_df['sample'].astype(str)
     blast_results_df['sample'] = blast_results_df['sample'].astype(str)
@@ -132,6 +135,7 @@ if len(blast_hits_list) > 0:
     blast_results_df['kraken_species_id'] = blast_results_df['kraken_species_id'].astype(int)
     
     
+    # Merge all data into single pandas dataframe
     blast_contigs_df = pd.merge(blast_results_df, contig_reads_df, how='left', on=['sample', 'contig'])
     merged_df = pd.merge(blast_contigs_df, kraken_species_df, how='left', on=['sample', 'kraken_species_id', 'kraken_db'])
     merged_df.to_csv("{}.{}.blast_results.tsv".format(identify, db_type), header = True, index = False, sep="\t")
