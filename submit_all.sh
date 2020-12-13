@@ -336,7 +336,7 @@ elif [ $STEP -eq 1 ]; then
         DEPENDENCIES+=( $(sbatch --parsable -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
             --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/1_process_sample.sh \
             $FASTQ_DIR $RESULTS_DIR $R1_SUFFIX $R2_SUFFIX $SKIP_TRIMMOMATIC $REF_FASTA_STRING $REF_NAME_STRING \
-            $KRAKEN_DB_TYPES $KRAKEN_DB_DIR_PREFIX $TOOLS_DIR $TEMP_SAMPLES_STRING) )
+            $KRAKEN_DB_TYPES $KRAKEN_DB_DIR_PREFIX $TOOLS_DIR $SCRIPT_DIR $TEMP_SAMPLES_STRING) )
         TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
     done
     sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
@@ -354,7 +354,7 @@ elif [ $STEP -eq 2 ] && [ $ONLY_IDENTIFY -eq 0 ]; then
     echo "### De novo assembling contigs ### - END: $(date)" >> $PIPELINE_STATUS
     
     
-    ml R/4.0.2 python/3.6.1 py-pandas/0.23.0_py36
+    ml R/4.0.2
     bash ${SCRIPT_DIR}/summarize_metrics.sh $PIPELINE_STATUS $PROJECT $KRAKEN_DB_TYPES $SCRIPT_DIR $RUN_DIR $SAMPLE_SHEET
     
     
@@ -471,6 +471,7 @@ elif [ $STEP -eq 3 ]; then
     # echo "### Processing contamination, Kraken results, BLAST results, and making final figures ### - END: $(date)" >> $PIPELINE_STATUS
     
     rm ${IDENTIFY}.*.kraken_jtree.json
-    rm ${IDENTIFY}.*.blast_results_*.json ${IDENTIFY}.*.long_contigs.fasta
+    rm ${IDENTIFY}.*.blast_results_*.json 
+    # rm ${IDENTIFY}.*.long_contigs.fasta
     echo "END: $(date)" >> $PIPELINE_STATUS
 fi

@@ -17,13 +17,14 @@ REF_NAME_ARRAY=( $(echo $7 | sed 's/:/ /g') )
 KRAKEN_DB_TYPE_ARRAY=( $(echo $8 | sed 's/-/ /g') )
 KRAKEN_DB_DIR_PREFIX=$9
 TOOLS_DIR=${10}
-SAMPLE_ARRAY=( $(echo ${11} | sed 's/:/ /g') )
+SCRIPT_DIR=${11}
+SAMPLE_ARRAY=( $(echo ${12} | sed 's/:/ /g') )
 SAMPLE=${SAMPLE_ARRAY[$(( $SLURM_ARRAY_TASK_ID - 1 ))]}
 
 echo -e "START: $(date)\nMetagenomics pipeline\nFastq dir: $FASTQ_DIR\nResults dir: $RESULTS_DIR\nSample: $SAMPLE"
 cd $RESULTS_DIR
 
-ml python/3.6.1 java 
+ml java python/3.6.1 py-pandas/0.23.0_py36
 ml biology bwa samtools gatk
 
 R1_FASTQ=${FASTQ_DIR}/${SAMPLE}${R1_SUFFIX}
@@ -111,7 +112,8 @@ export PATH=${TOOLS_DIR}/kraken2-2.0.8-beta:$PATH
 # ${TOOLS_DIR}/ncbi-blast-2.10.0+/bin/dustmasker -in ${SAMPLE}_ref_filtered_contigs.fasta -outfmt fasta -out ${SAMPLE}_contigs_high_complexity.fasta
 # echo "### Marking low complexity regions in contigs ### - END: $(date)"
 
-samtools view ${SAMPLE}_ref_filtered.bam > ${SAMPLE}_ref_filtered.sam
+# samtools view ${SAMPLE}_ref_filtered.bam > ${SAMPLE}_ref_filtered.sam
+samtools view ${SAMPLE}_no_rhesus.bam > ${SAMPLE}_ref_filtered.sam
 for DB_TYPE in ${KRAKEN_DB_TYPE_ARRAY[@]}; do
     echo "### Identifying matches between unaligned reads and kraken2 $DB_TYPE database ### - START: $(date)"
     kraken2 --db ${KRAKEN_DB_DIR_PREFIX}${DB_TYPE} --threads 4 --output ${SAMPLE}_${DB_TYPE}_kraken_vs_ref_filtered.tsv --paired --gzip-compressed \
@@ -155,11 +157,12 @@ for DB_TYPE in ${KRAKEN_DB_TYPE_ARRAY[@]}; do
         
         samtools view ${SAMPLE}.${SPECIES_ID}_${DB_TYPE}_kraken_contig_aligned.bam | cut -f 3 | \
             grep "NODE" > ${SAMPLE}.${SPECIES_ID}_${DB_TYPE}_kraken_temp_contig_read_targets.txt
+        echo -e "sample\tcontig" > ${SAMPLE}.${SPECIES_ID}_${DB_TYPE}_kraken_contig_read_targets.tsv
         printf "${SAMPLE}\n%0.s" $(seq $(cat ${SAMPLE}.${SPECIES_ID}_${DB_TYPE}_kraken_temp_contig_read_targets.txt | wc -l)) | \
             paste - ${SAMPLE}.${SPECIES_ID}_${DB_TYPE}_kraken_temp_contig_read_targets.txt \
-            > ${SAMPLE}.${SPECIES_ID}_${DB_TYPE}_kraken_contig_read_targets.tsv
+            >> ${SAMPLE}.${SPECIES_ID}_${DB_TYPE}_kraken_contig_read_targets.tsv
         echo "Matched reads to contigs"
-            
+        
         cat temp_${SAMPLE}.${SPECIES_ID}_${DB_TYPE}_kraken_contigs.fasta | \
             sed "s/>/>${SAMPLE}.${SPECIES_ID}.${SPECIES}.${DB_TYPE}./" > ${SAMPLE}.${SPECIES_ID}_${DB_TYPE}_kraken_contigs.fasta
         echo "Contigs renamed"
@@ -181,9 +184,8 @@ for DB_TYPE in ${KRAKEN_DB_TYPE_ARRAY[@]}; do
     echo "${#CONTIG_FILENAMES[@]} species files consolidated"
     cat ${CONTIG_FILENAMES[@]} > ${SAMPLE}.${DB_TYPE}_kraken_contigs.fasta
     
-    echo -e "sample\tcontig" > ${SAMPLE}.${DB_TYPE}_kraken_contig_read_targets.tsv
     READ_TARGET_FILENAMES=( $(ls ${SAMPLE}.*_${DB_TYPE}_kraken_contig_read_targets.tsv) )
-    cat ${READ_TARGET_FILENAMES[@]} >> ${SAMPLE}.${DB_TYPE}_kraken_contig_read_targets.tsv
+    python3 ${SCRIPT_DIR}/summarize_contig_read_targets.py $SAMPLE $DB_TYPE
     
     rm ${CONTIG_FILENAMES[@]} ${READ_TARGET_FILENAMES[@]}
     rm ${SAMPLE}_${DB_TYPE}_kraken_species.tsv
