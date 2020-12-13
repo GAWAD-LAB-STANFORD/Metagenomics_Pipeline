@@ -12,7 +12,7 @@ Purpose: \n\t\
     This pipeline is built to identify bacterial, plasmid, and viral species from pair-end fastq.gz files and remove human contamination \n\n\
 Required arguments: -p/--project <arg> and either -f/--fastq_dir <arg> or -r/--results_dir <arg> \n\
 Optional arguments: -b/--run_dir <arg>, --sample_sheet <arg>, --R1_suffix <arg>, --R2_suffix <arg>, --err_out_dir <arg>, \n\t\
-    --skip_trimming, --filter_rhesus, --kraken_db_types <arg>, --skip_identify, --only_identify, \n\t\
+    --skip_trimming, --filter_rhesus, --kraken_db_types <arg>, --skip_identify, --only_identify, --identify, \n\t\
     --contig_len_min <arg>, --blast_db_types <arg>, --num_alignments <arg>, --perc_identity <arg>, --contig_align_min <arg>, --slurm <arg> \n\
 Defaults: \n\t\
     If no fastq_dir specified, uses results_dir \n\t\
