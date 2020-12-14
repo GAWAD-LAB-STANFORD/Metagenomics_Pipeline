@@ -84,7 +84,7 @@ if len(blast_hits_list) > 0:
     # For each kraken database type, perform the following steps
     for kraken_db in kraken_db_types:
         # Load in reads per contig data
-        new_contig_reads_df = pd.read_csv("{}.{}.kraken_contig_read_targets.tsv".format(project, kraken_db), sep="\t")
+        new_contig_reads_df = pd.read_csv("{}.{}.kraken_contig_read_targets.tsv".format(project, kraken_db), sep="\t", error_bad_lines=False)
         contig_reads_df = contig_reads_df.append(new_contig_reads_df, ignore_index=True)
         
         
@@ -120,7 +120,7 @@ if len(blast_hits_list) > 0:
             'kraken_domain', 'kraken_kingdom', 'kraken_phylum', 'kraken_class', 'kraken_order', 'kraken_family', 
             'kraken_genus', 'kraken_db'])
         new_species_df = new_species_df.drop(columns=['rank_code'])
-        kraken_species_df = kraken_species_df.append(new_species_df, ignore_index=True)
+        kraken_species_df = kraken_species_df.append(new_species_df, ignore_index=True, sort=False)
     
     
     # Ensure columns that will be compared are of the same data type

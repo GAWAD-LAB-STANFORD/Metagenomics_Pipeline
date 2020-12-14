@@ -23,7 +23,7 @@ Defaults: \n\t\
     kraken_db_types: microbial-plasmid-viral \n\t\
     contig_len_min: 5000 \n\t\
     blast_db_types: nt-plasmid-viral \n\t\
-    num_alignments: 100 \n\t\
+    num_alignments: 250 \n\t\
     perc_identity: 90 \n\t\
     contig_align_min: 90 \n\n\
 Run after demultiplexing: \n\t\
@@ -42,7 +42,7 @@ SKIP_IDENTIFY=0
 ONLY_IDENTIFY=0
 CONTIG_LENGTH_MINIMUM=5000
 BLAST_DB_TYPES="nt-plasmid-viral"
-NUM_ALIGNMENTS=100
+NUM_ALIGNMENTS=250
 PERC_IDENTITY=90
 CONTIG_ALIGN_MINIMUM=90
 STEP=0
@@ -212,7 +212,7 @@ fi
 if [ "$BLAST_DB_TYPES" != "nt-plasmid-viral" ]; then
     OPTIONS+=( "--blast_db_types $BLAST_DB_TYPES" )
 fi
-if [ $NUM_ALIGNMENTS -ne 100 ]; then
+if [ $NUM_ALIGNMENTS -ne 250 ]; then
     OPTIONS+=( "--num_alignments $NUM_ALIGNMENTS" )
 fi
 if [ $PERC_IDENTITY -ne 90 ]; then
@@ -229,6 +229,9 @@ cd $RESULTS_DIR
 if [ "$TEMP_PIPELINE_DIR" = "$PIPELINE_DIR" ]; then
     echo -e "\nSTART: $(date)\nMetagenomics Pipeline\nErr out dir: $STD_ERR_OUT_DIR\nResults dir: $RESULTS_DIR\nProject: $PROJECT" >> $PIPELINE_STATUS
     # Optional variable definitions
+    if [ "$IDENTIFY" != "$PROJECT" ]; then
+        echo "Identify: $IDENTIFY" >> $PIPELINE_STATUS
+    fi
     if [ $SKIP_TRIMMOMATIC -eq 1 ]; then
         echo "Skip trimming - will not run trimmomatic" >> $PIPELINE_STATUS
     fi
@@ -250,8 +253,8 @@ if [ "$TEMP_PIPELINE_DIR" = "$PIPELINE_DIR" ]; then
     else
         echo "Blast db types: $BLAST_DB_TYPES" >> $PIPELINE_STATUS
     fi
-    if [ $NUM_ALIGNMENTS -eq 100 ]; then
-        echo "Num alignments: 100 (default)" >> $PIPELINE_STATUS
+    if [ $NUM_ALIGNMENTS -eq 250 ]; then
+        echo "Num alignments: 250 (default)" >> $PIPELINE_STATUS
     else
         echo "Num alignments: $NUM_ALIGNMENTS" >> $PIPELINE_STATUS
     fi
@@ -275,7 +278,7 @@ if [ "$TEMP_PIPELINE_DIR" = "$PIPELINE_DIR" ]; then
 fi
 
 
-if [ ! -z $SLURM_OPTIONS ]; then
+if [ ! -z $SLURM_OPTIONS ] || ([ $ONLY_IDENTIFY -eq 1 ] && [ "$TEMP_PIPELINE_DIR" = "$PIPELINE_DIR" ]); then
     echo "Slurm option used - entire pipeline run will be queued with user parameters" >> $PIPELINE_STATUS
     sbatch -J $PROJECT ${SLURM_OPTIONS[@]} \
         -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
@@ -470,8 +473,9 @@ elif [ $STEP -eq 3 ]; then
     #     --ncbi_annotations_dir $NCBI_ANNOTATIONS_DIR --contig_alignment_percent_min $CONTIG_ALIGN_MINIMUM
     # echo "### Processing contamination, Kraken results, BLAST results, and making final figures ### - END: $(date)" >> $PIPELINE_STATUS
     
+    
     rm ${IDENTIFY}.*.kraken_jtree.json
     rm ${IDENTIFY}.*.blast_results_*.json 
-    # rm ${IDENTIFY}.*.long_contigs.fasta
+    rm ${IDENTIFY}.*.long_contigs.fasta
     echo "END: $(date)" >> $PIPELINE_STATUS
 fi
