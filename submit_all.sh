@@ -336,11 +336,21 @@ elif [ $STEP -eq 2 ] && [ $ONLY_IDENTIFY -eq 0 ]; then
     KRAKEN_DB_TYPE_ARRAY=( $(echo $KRAKEN_DB_TYPES | sed 's/-/ /g') )
     SAMPLE_COUNT=1
     for SAMPLE in ${SAMPLE_ARRAY[@]}; do
-        if [ ! -f ${SAMPLE}_${KRAKEN_DB_TYPE_ARRAY[0]}_kraken_report.tsv ]; then
-            echo -e "\tSample number $SAMPLE_COUNT - ${SAMPLE}_${KRAKEN_DB_TYPE_ARRAY[0]}_kraken_report.tsv file not found" >> $PIPELINE_STATUS
+        if [ ! -f ${SAMPLE}.${KRAKEN_DB_TYPE_ARRAY[0]}_kraken_contigs.fasta ]; then
+            echo -e "\t${SAMPLE}.${KRAKEN_DB_TYPE_ARRAY[0]}_kraken_contigs.fasta file not found" >> $PIPELINE_STATUS
         fi
         SAMPLE_COUNT=$((SAMPLE_COUNT+1))
     done
+    CONTIG_COUNT=$(ls *_kraken_contigs.fasta | wc -l)
+    MAX_RESULTS=$(echo ${#SAMPLE_ARRAY[@]} ${#KRAKEN_DB_TYPE_ARRAY[@]} | awk '{ print $1 * $2 }')
+    if [ $CONTIG_COUNT -eq 0 ]; then
+        echo "No contigs found. Exiting with code 1" >> $PIPELINE_STATUS
+        echo "END: $(date)" >> $PIPELINE_STATUS
+        exit 1
+    else
+        echo "$CONTIG_COUNT contigs out of a possible $MAX_RESULTS maximum" >> $PIPELINE_STATUS
+        rm ${STD_ERR_OUT_DIR}/*1_process_sample.out ${STD_ERR_OUT_DIR}/*1_process_sample.out
+    fi
     echo "### De novo assembling contigs ### - END: $(date)" >> $PIPELINE_STATUS
     
     
@@ -422,6 +432,7 @@ elif [ $STEP -eq 3 ]; then
         exit 1
     else
         echo "$BLAST_RESULTS_COUNT BLAST results out of a possible $MAX_RESULTS maximum" >> $PIPELINE_STATUS
+        rm ${STD_ERR_OUT_DIR}/*2_blast_contigs.out ${STD_ERR_OUT_DIR}/*2_blast_contigs.out
     fi
     echo "### BLAST aligning contigs ### - END: $(date)" >> $PIPELINE_STATUS
     
