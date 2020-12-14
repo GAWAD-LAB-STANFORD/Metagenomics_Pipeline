@@ -13,7 +13,7 @@ Purpose: \n\t\
 Required arguments: -p/--project <arg> and either -f/--fastq_dir <arg> or -r/--results_dir <arg> \n\
 Optional arguments: -b/--run_dir <arg>, --sample_sheet <arg>, --R1_suffix <arg>, --R2_suffix <arg>, --err_out_dir <arg>, \n\t\
     --skip_trimming, --filter_rhesus, --kraken_db_types <arg>, --skip_identify, --only_identify, --identify, \n\t\
-    --contig_len_min <arg>, --blast_db_types <arg>, --num_alignments <arg>, --perc_identity <arg>, --contig_align_min <arg>, --slurm <arg> \n\
+    --contig_len_min <arg>, --blast_db_types <arg>, --num_alignments <arg>, --contig_align_min <arg>, --slurm <arg> \n\
 Defaults: \n\t\
     If no fastq_dir specified, uses results_dir \n\t\
     If no results_dir specified, makes new directory in fastq_dir \n\t\
@@ -24,7 +24,6 @@ Defaults: \n\t\
     contig_len_min: 5000 \n\t\
     blast_db_types: nt-plasmid-viral \n\t\
     num_alignments: 250 \n\t\
-    perc_identity: 90 \n\t\
     contig_align_min: 90 \n\n\
 Run after demultiplexing: \n\t\
     sh ${PIPELINE_DIR}/submit_all.sh --fastq_dir /oak/stanford/groups/cgawad/MRD_project/ --project MRD_project \n\n\
@@ -43,7 +42,6 @@ ONLY_IDENTIFY=0
 CONTIG_LENGTH_MINIMUM=5000
 BLAST_DB_TYPES="nt-plasmid-viral"
 NUM_ALIGNMENTS=250
-PERC_IDENTITY=90
 CONTIG_ALIGN_MINIMUM=90
 STEP=0
 DEPENDENCIES=()
@@ -101,9 +99,6 @@ while [ "$1" != "" ]; do
                                 ;;
         --num_alignments )      shift
                                 NUM_ALIGNMENTS=$1
-                                ;;
-        --perc_identity )       shift
-                                PERC_IDENTITY=$1
                                 ;;
         --contig_align_min )    shift
                                 CONTIG_ALIGN_MINIMUM=$1
@@ -215,9 +210,6 @@ fi
 if [ $NUM_ALIGNMENTS -ne 250 ]; then
     OPTIONS+=( "--num_alignments $NUM_ALIGNMENTS" )
 fi
-if [ $PERC_IDENTITY -ne 90 ]; then
-    OPTIONS+=( "--perc_identity $PERC_IDENTITY" )
-fi
 if [ $CONTIG_ALIGN_MINIMUM -ne 90 ]; then
     OPTIONS+=( "--contig_align_min $CONTIG_ALIGN_MINIMUM" )
 fi
@@ -257,11 +249,6 @@ if [ "$TEMP_PIPELINE_DIR" = "$PIPELINE_DIR" ]; then
         echo "Num alignments: 250 (default)" >> $PIPELINE_STATUS
     else
         echo "Num alignments: $NUM_ALIGNMENTS" >> $PIPELINE_STATUS
-    fi
-    if [ $PERC_IDENTITY -eq 90 ]; then
-        echo "Perc identity: 90 (default)" >> $PIPELINE_STATUS
-    else
-        echo "Perc identity: $PERC_IDENTITY" >> $PIPELINE_STATUS
     fi
     if [ $CONTIG_ALIGN_MINIMUM -eq 90 ]; then
         echo "Contig align minimum: 90 (default)" >> $PIPELINE_STATUS
@@ -410,7 +397,7 @@ if [ $STEP -eq 2 ]; then
         DEPENDENCIES+=( $(sbatch --parsable -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
             --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/2_blast_contigs.sh \
             $RESULTS_DIR $TOOLS_DIR $BLAST_DB_TYPES $NCBI_DB_DIR_PREFIX $IDENTIFY \
-            $NUM_ALIGNMENTS $PERC_IDENTITY $TEMP_LONG_CONTIGS_STRING) )
+            $NUM_ALIGNMENTS $TEMP_LONG_CONTIGS_STRING) )
         TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
     done
     sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
