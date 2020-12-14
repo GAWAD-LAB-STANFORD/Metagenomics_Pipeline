@@ -106,7 +106,7 @@ while [ "$1" != "" ]; do
                                 PERC_IDENTITY=$1
                                 ;;
         --contig_align_min )    shift
-                                CONTIG_ALIGN_MIN=$1
+                                CONTIG_ALIGN_MINIMUM=$1
                                 ;;
         --step1 )               STEP=1
                                 ;;
@@ -444,7 +444,7 @@ elif [ $STEP -eq 3 ]; then
     BLAST_DB_TYPES_ARRAY=( $(echo $BLAST_DB_TYPES | sed 's/-/ /g') )
     for DB_TYPE in ${BLAST_DB_TYPES_ARRAY[@]}; do
         python3 ${SCRIPT_DIR}/merge_kraken_blast.py $PROJECT $IDENTIFY $DB_TYPE \
-            .blast_results_${DB_TYPE}.json $KRAKEN_DB_TYPES $PIPELINE_STATUS
+            .blast_results_${DB_TYPE}.json $KRAKEN_DB_TYPES $CONTIG_ALIGN_MINIMUM $PIPELINE_STATUS
     done
     echo "### Parsing BLAST results ### - END: $(date)" >> $PIPELINE_STATUS
     

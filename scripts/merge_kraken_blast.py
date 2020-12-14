@@ -9,7 +9,8 @@ identify = sys.argv[2]
 db_type = sys.argv[3]
 blast_results_suffix = sys.argv[4]
 kraken_db_types = sys.argv[5].split("-")
-pipeline_status_filename = sys.argv[6]
+contig_align_minimum = int(sys.argv[6])
+pipeline_status_filename = sys.argv[7]
 blastn_jsons = glob.glob("{}.*{}".format(identify, blast_results_suffix))
 pipeline_status_output = "{} blast json result files found with pattern {}.*{}\n".format(len(blastn_jsons), identify, blast_results_suffix)
 blast_hits_list = []
@@ -37,20 +38,20 @@ for blastn_json in blastn_jsons:
                                     hit_count + 1, query_contig_name, query_contig_length, 
                                     hit['description'][0]['title'], hit['description'][0]['accession'], 
                                     hit['hsps'][0]['align_len'], hit['len'],
-                                    (query_contig_length/hit['hsps'][0]['align_len'])*100]
+                                    (hit['hsps'][0]['align_len']/query_contig_length)*100]
                 elif db_type == "viral":
                     new_addition = [sample, kraken_species_id, kraken_species, kraken_db,
                                     hit_count + 1, query_contig_name, query_contig_length, 
                                     hit['description'][0]['title'], hit['description'][0]['accession'], 
                                     hit['hsps'][0]['align_len'], hit['len'],
-                                    (query_contig_length/hit['hsps'][0]['align_len'])*100]
+                                    (hit['hsps'][0]['align_len']/query_contig_length)*100]
                 else:
                     new_addition = [sample, kraken_species_id, kraken_species, kraken_db,
                                     hit_count + 1, query_contig_name, query_contig_length, 
                                     hit['description'][0]['sciname'], hit['description'][0]['sciname'].split(" ")[0],
                                     hit['description'][0]['taxid'],
                                     hit['description'][0]['accession'], hit['hsps'][0]['align_len'], hit['len'],
-                                    (query_contig_length/hit['hsps'][0]['align_len'])*100]
+                                    (hit['hsps'][0]['align_len']/query_contig_length)*100]
                 if '' not in new_addition:
                     blast_hits_list.append(new_addition)
 
@@ -73,6 +74,7 @@ if len(blast_hits_list) > 0:
                                         'hit_rank', 'contig', 'contig_length', 'blast_species', 'blast_genus',
                                         'hit_taxid', 'accession', 
                                         'top_hsp_align_len', 'reference_len', 'percent_aligned'])
+    blast_results_df = blast_results_df[blast_results_df['percent_aligned'] >= contig_align_minimum]
     
     
     columns = ['sample', 'kraken_percent_fragments_covered', 

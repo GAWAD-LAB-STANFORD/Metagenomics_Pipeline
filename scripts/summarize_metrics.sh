@@ -43,7 +43,7 @@ for DB_TYPE in ${KRAKEN_DB_TYPE_ARRAY[@]}; do
         ${PROJECT}.${DB_TYPE}.kraken_reports.tsv
     for i in ${KRAKEN_REPORT_FILENAMES[@]}; do
         SAMPLE=$(echo $i | sed "s/_${DB_TYPE}_kraken_report.tsv//")
-        cat $i | sed 's/^ \+/'${SAMPLE}'\t/' | awk '$4>=10.00' >> ${PROJECT}.${DB_TYPE}.kraken_reports.tsv
+        cat $i | sed 's/^ \+/'${SAMPLE}'\t/' | awk '$4 >= 10.00' >> ${PROJECT}.${DB_TYPE}.kraken_reports.tsv
     done
     
     KRAKEN_TARGET_FILENAMES=( $(ls *.${DB_TYPE}_kraken_contig_read_targets.tsv) )
