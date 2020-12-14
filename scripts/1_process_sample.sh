@@ -167,7 +167,6 @@ for DB_TYPE in ${KRAKEN_DB_TYPE_ARRAY[@]}; do
             sed "s/>/>${SAMPLE}.${SPECIES_ID}.${SPECIES}.${DB_TYPE}./" > ${SAMPLE}.${SPECIES_ID}_${DB_TYPE}_kraken_contigs.fasta
         echo "Contigs renamed"
         
-        rm ${SAMPLE}_${DB_TYPE}_kraken_vs_ref_filtered.tsv
         rm ${SAMPLE}_${DB_TYPE}_kraken_${SPECIES_ID}_read_headers.tsv
         rm ${SAMPLE}_${DB_TYPE}_kraken_${SPECIES_ID}.sam
         rm ${SAMPLE}_${DB_TYPE}_kraken_${SPECIES_ID}${R1_SUFFIX} ${SAMPLE}_${DB_TYPE}_kraken_${SPECIES_ID}${R2_SUFFIX}
@@ -189,6 +188,7 @@ for DB_TYPE in ${KRAKEN_DB_TYPE_ARRAY[@]}; do
     
     rm ${CONTIG_FILENAMES[@]} ${READ_TARGET_FILENAMES[@]}
     rm ${SAMPLE}_${DB_TYPE}_kraken_species.tsv
+    rm ${SAMPLE}_${DB_TYPE}_kraken_vs_ref_filtered.tsv
     echo "### Consolidating final species files for $DB_TYPE results ### - END: $(date)"
 done
 rm ${SAMPLE}_ref_filtered.sam
