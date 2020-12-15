@@ -24,7 +24,7 @@ SAMPLE=${SAMPLE_ARRAY[$(( $SLURM_ARRAY_TASK_ID - 1 ))]}
 echo -e "START: $(date)\nMetagenomics pipeline\nFastq dir: $FASTQ_DIR\nResults dir: $RESULTS_DIR\nSample: $SAMPLE"
 cd $RESULTS_DIR
 
-ml java python/3.6.1 py-pandas/0.23.0_py36
+ml java perl python/3.6.1 py-pandas/0.23.0_py36
 ml biology bwa samtools gatk
 
 R1_FASTQ=${FASTQ_DIR}/${SAMPLE}${R1_SUFFIX}

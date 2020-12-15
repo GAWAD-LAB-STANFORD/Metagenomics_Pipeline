@@ -36,11 +36,11 @@ For more information, read the README.md"
 # Reads in command line option arguments and assigns them to variables
 SKIP_TRIMMOMATIC=0
 FILTER_RHESUS=0
-KRAKEN_DB_TYPES="microbial-plasmid-viral"
+KRAKEN_DB_TYPES="microbial-fungi-protozoa-viral"
 SKIP_IDENTIFY=0
 ONLY_IDENTIFY=0
 CONTIG_LENGTH_MINIMUM=5000
-BLAST_DB_TYPES="nt-plasmid-viral"
+BLAST_DB_TYPES="nt"
 NUM_ALIGNMENTS=250
 CONTIG_ALIGN_MINIMUM=90
 STEP=0
