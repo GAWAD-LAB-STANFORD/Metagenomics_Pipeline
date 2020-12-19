@@ -78,9 +78,9 @@ if len(blast_hits_list) > 0:
     
     
     columns = ['sample', 'kraken_percent_fragments_covered', 
-            'kraken_fragments_covered', 'kraken_fragments_assigned', 'kraken_species_id', 'kraken_species', 
-            'kraken_domain', 'kraken_kingdom', 'kraken_phylum', 'kraken_class', 
-            'kraken_order', 'kraken_family', 'kraken_genus', 'kraken_kraken_db']
+            'kraken_fragments_covered', 'kraken_fragments_assigned', 'rank_code', 'kraken_species_id', 
+            'kraken_species', 'kraken_domain', 'kraken_kingdom', 'kraken_phylum', 'kraken_class', 
+            'kraken_order', 'kraken_family', 'kraken_genus', 'kraken_db']
     kraken_species_df = pd.DataFrame(columns=columns)
     contig_reads_df = pd.DataFrame(columns=['sample', 'contig', 'contig_reads'])
     # For each kraken database type, perform the following steps
@@ -111,17 +111,13 @@ if len(blast_hits_list) > 0:
                 family, genus = row['sciname'], ''
             elif row['rank_code'] == 'G':
                 genus = row['sciname']
-            elif row['rank_code'] == 'S':
+            elif row['rank_code'] == 'S' or row['rank_code'] == 'S1':
                 new_species = row.tolist() + [domain.strip(), kingdom.strip(), phylum.strip(), k_class.strip(), order.strip(), family.strip(), genus.strip(), kraken_db]
                 new_species[6] = new_species[6].strip()
                 kraken_species_list.append(new_species)
         
         
-        new_species_df = pd.DataFrame(kraken_species_list, columns=['sample', 'kraken_percent_fragments_covered', 
-            'kraken_fragments_covered', 'kraken_fragments_assigned', 'rank_code', 'kraken_species_id', 'kraken_species', 
-            'kraken_domain', 'kraken_kingdom', 'kraken_phylum', 'kraken_class', 'kraken_order', 'kraken_family', 
-            'kraken_genus', 'kraken_db'])
-        new_species_df = new_species_df.drop(columns=['rank_code'])
+        new_species_df = pd.DataFrame(kraken_species_list, columns=columns)
         kraken_species_df = kraken_species_df.append(new_species_df, ignore_index=True, sort=False)
     
     

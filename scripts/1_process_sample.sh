@@ -121,7 +121,7 @@ for DB_TYPE in ${KRAKEN_DB_TYPE_ARRAY[@]}; do
     echo "### Identifying matches between unaligned reads and kraken2 $DB_TYPE database ### - END: $(date)"
     
     echo "### Filtering out species from kraken2 $DB_TYPE results ### - START: $(date)"
-    cat ${SAMPLE}_${DB_TYPE}_kraken_report.tsv | awk '{ if ($3 >= 10.00 && $4 == "S") { print } }' | \
+    cat ${SAMPLE}_${DB_TYPE}_kraken_report.tsv | awk '{ if ($3 >= 10.00 && ($4 == "S" || $4 == "S1")) { print } }' | \
         tr -s '  ' ' ' | sed 's/^[ ]*//' > ${SAMPLE}_${DB_TYPE}_kraken_species.tsv
     echo "### Filtering out species from kraken2 $DB_TYPE results ### - END: $(date)"
     
