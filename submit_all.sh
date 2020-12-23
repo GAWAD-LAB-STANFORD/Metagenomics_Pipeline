@@ -451,17 +451,17 @@ elif [ $STEP -eq 3 ]; then
     echo "### Parsing BLAST results ### - END: $(date)" >> $PIPELINE_STATUS
     
     
-    echo "### Converting Kraken reports to TSV ### - START: $(date)" >> $PIPELINE_STATUS
-    KRAKEN_DB_TYPE_ARRAY=( $(echo $KRAKEN_DB_TYPES | sed 's/-/ /g') )
-    SAMPLES_STRING=$( IFS=$':'; echo "${SAMPLE_ARRAY[*]}" )
-    echo "Samples string: $SAMPLES_STRING"
-    for DB_TYPE in ${KRAKEN_DB_TYPE_ARRAY[@]}; do
-        python3 ${SCRIPT_DIR}/kraken_report_to_jtree.py ${PROJECT}.${DB_TYPE}.kraken_reports.tsv \
-            $IDENTIFY .${DB_TYPE}.kraken_jtree.json $SAMPLES_STRING
-    done
-    echo "### Converting Kraken reports to TSV ### - END: $(date)" >> $PIPELINE_STATUS
-    
-
+    # echo "### Converting Kraken reports to TSV ### - START: $(date)" >> $PIPELINE_STATUS
+    # KRAKEN_DB_TYPE_ARRAY=( $(echo $KRAKEN_DB_TYPES | sed 's/-/ /g') )
+    # SAMPLES_STRING=$( IFS=$':'; echo "${SAMPLE_ARRAY[*]}" )
+    # echo "Samples string: $SAMPLES_STRING"
+    # for DB_TYPE in ${KRAKEN_DB_TYPE_ARRAY[@]}; do
+    #     python3 ${SCRIPT_DIR}/kraken_report_to_jtree.py ${PROJECT}.${DB_TYPE}.kraken_reports.tsv \
+    #         $IDENTIFY .${DB_TYPE}.kraken_jtree.json $SAMPLES_STRING
+    # done
+    # echo "### Converting Kraken reports to TSV ### - END: $(date)" >> $PIPELINE_STATUS
+    # 
+    # 
     # ml R/4.0.2
     # echo "### Processing contamination, Kraken results, BLAST results, and making final figures ### - START: $(date)" >> $PIPELINE_STATUS
     # Rscript ${SCRIPT_DIR}/analyze_and_plot_results.R \
@@ -476,7 +476,7 @@ elif [ $STEP -eq 3 ]; then
     # echo "### Processing contamination, Kraken results, BLAST results, and making final figures ### - END: $(date)" >> $PIPELINE_STATUS
     
     
-    rm ${IDENTIFY}.*.kraken_jtree.json
+    # rm ${IDENTIFY}.*.kraken_jtree.json
     rm ${IDENTIFY}.*.blast_results_*.json 
     rm ${IDENTIFY}.*.long_contigs.fasta
     echo "END: $(date)" >> $PIPELINE_STATUS
