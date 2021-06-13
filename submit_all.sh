@@ -359,6 +359,7 @@ elif [ $STEP -eq 2 ] && [ $ONLY_IDENTIFY -eq 0 ]; then
     
     
     ml R/4.0.2
+    export R_LIBS="/home/groups/cgawad/R_libs"
     bash ${SCRIPT_DIR}/summarize_metrics.sh $PIPELINE_STATUS $PROJECT $KRAKEN_DB_TYPES $SCRIPT_DIR $RUN_DIR $SAMPLE_SHEET
     
     
