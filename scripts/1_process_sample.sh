@@ -34,8 +34,8 @@ export PATH=${TOOLS_DIR}/kraken2-2.0.8-beta:$PATH
 # if [ $SKIP_TRIMMOMATIC -eq 0 ]; then
 #     UNTRIMMED_R1_FASTQ=$R1_FASTQ
 #     UNTRIMMED_R2_FASTQ=$R2_FASTQ
-#     R1_FASTQ=$(echo ${SAMPLE}${R1_SUFFIX} | sed "s/_R1_/_R1_trimmed_/")
-#     R2_FASTQ=$(echo ${SAMPLE}${R2_SUFFIX} | sed "s/_R2_/_R2_trimmed_/")
+#     R1_FASTQ=$(echo ${SAMPLE}${R1_SUFFIX} | sed "s/_R1/_R1_trimmed/")
+#     R2_FASTQ=$(echo ${SAMPLE}${R2_SUFFIX} | sed "s/_R2/_R2_trimmed/")
 #     UNPAIRED_R1_FASTQ=$(echo ${SAMPLE}${R1_SUFFIX} | sed "s/_R1_/_R1_trimmed_unpaired_/")
 #     UNPAIRED_R2_FASTQ=$(echo ${SAMPLE}${R2_SUFFIX} | sed "s/_R2_/_R2_trimmed_unpaired_/")
 #     
