@@ -7,30 +7,37 @@
 #SBATCH --partition=cgawad
 
 PIPELINE_DIR="$( cd "$( dirname "$0" )" && pwd )"
+PIPELINE_COMMAND="$@"
 HELP="\
 Purpose: \n\t\
     This pipeline is built to identify bacterial, plasmid, and viral species from pair-end fastq.gz files and remove human contamination \n\n\
 Required arguments: -p/--project <arg> and either -f/--fastq_dir <arg> or -r/--results_dir <arg> \n\
-Optional arguments: -b/--run_dir <arg>, --sample_sheet <arg>, --R1_suffix <arg>, --R2_suffix <arg>, --err_out_dir <arg>, \n\t\
-    --skip_trimming, --filter_rhesus, --kraken_db_types <arg>, --skip_identify, --only_identify, --identify, \n\t\
+Optional arguments: -b/--run_dir <arg>, --err_out_dir <arg>, --scratch_dir <arg>, --sample_sheet <arg>, \n\t\
+    --R1_suffix <arg>, --R2_suffix <arg>, --skip_scratch, --skip_trimming, \n\t\
+    --filter_rhesus, --kraken_db_types <arg>, --skip_identify, --only_identify, --identify, \n\t\
     --contig_len_min <arg>, --blast_db_types <arg>, --num_alignments <arg>, --contig_align_min <arg>, --slurm <arg> \n\
 Defaults: \n\t\
     If no fastq_dir specified, uses results_dir \n\t\
     If no results_dir specified, makes new directory in fastq_dir \n\t\
+    scratch_dir: /scratch/groups/cgawad/date_project_Scratch \n\t\
     sample_sheet: SampleSheet.csv \n\t\
-    R1_suffix: _L001_R1_001.fastq.gz or _R1_001.fastq.gz \n\t\
-    R2_suffix: _L001_R2_001.fastq.gz or _R1_001.fastq.gz \n\t\
+    R1_suffix: _L001_R1_001.fastq.gz or _R1_001.fastq.gz or _R1.fastq.gz \n\t\
+    R2_suffix: _L001_R2_001.fastq.gz or _R1_001.fastq.gz or _R1.fastq.gz \n\t\
     kraken_db_types: microbial-plasmid-viral \n\t\
     contig_len_min: 5000 \n\t\
     blast_db_types: nt-plasmid-viral \n\t\
     num_alignments: 250 \n\t\
     contig_align_min: 90 \n\n\
-Run after demultiplexing: \n\t\
-    sh ${PIPELINE_DIR}/submit_all.sh --fastq_dir /oak/stanford/groups/cgawad/MRD_project/ --project MRD_project \n\n\
-Run with demultiplexing: \n\t\
-    sh ${PIPELINE_DIR}/submit_all.sh --run_dir /oak/stanford/groups/cgawad/Illumina_Data/MiniSeq/191126_MN01236_0003_A000H2WWHT --fastq_dir /oak/stanford/groups/cgawad/MRD_project/ --project MRD_project \n\n\
-Run with demultiplexing, wait 12 hours before starting, and email notification when analysis begins and ends: \n\t\
-    sh ${PIPELINE_DIR}/submit_all.sh --run_dir /oak/stanford/groups/cgawad/Illumina_Data/MiniSeq/191126_MN01236_0003_A000H2WWHT --fastq_dir /oak/stanford/groups/cgawad/MRD_project/ --project MRD_project --slurm --begin=now+12hours --mail-type=ALL \n\n\
+Run after demultiplexing and fastq directory: \n\t\
+    sh ${PIPELINE_DIR}/submit_all.sh --fastq_dir /oak/stanford/groups/cgawad/2020-01-01_Fastqs/ --project 2020-01-01_Project \n\n\
+Run after demultiplexing and results directory: \n\t\
+    sh ${PIPELINE_DIR}/submit_all.sh --fastq_dir /oak/stanford/groups/cgawad/2020-01-01_Fastqs/ --results_dir /oak/stanford/groups/cgawad/2020-01-01_Results/ --project 2020-01-01_Project \n\n\
+Run with demultiplexing and fastq directory: \n\t\
+    sh ${PIPELINE_DIR}/submit_all.sh --run_dir /oak/stanford/groups/cgawad/Illumina_Data/MiniSeq/2020-01-01_BCLs --fastq_dir /oak/stanford/groups/cgawad/2020-01-01_Fastqs/ --project 2020-01-01_Project \n\n\
+Run with demultiplexing and results directory: \n\t\
+    sh ${PIPELINE_DIR}/submit_all.sh --run_dir /oak/stanford/groups/cgawad/Illumina_Data/MiniSeq/2020-01-01_BCLs --results_dir /oak/stanford/groups/cgawad/2020-01-01_Results/ --project 2020-01-01_Project \n\n\
+Run with demultiplexing, fastq directory, and results directory: \n\t\
+    sh ${PIPELINE_DIR}/submit_all.sh --run_dir /oak/stanford/groups/cgawad/Illumina_Data/MiniSeq/2020-01-01_BCLs --fastq_dir /oak/stanford/groups/cgawad/2020-01-01_Fastqs/ --results_dir /oak/stanford/groups/cgawad/2020-01-01_Results/ --project 2020-01-01_Project \n\n\
 For more information, read the README.md"
 
 # Reads in command line option arguments and assigns them to variables
@@ -76,6 +83,11 @@ while [ "$1" != "" ]; do
                                 ;;
         -d | --pipeline_dir )   shift
                                 PIPELINE_DIR=$1
+                                ;;
+        -s | --scratch_dir )    shift
+                                SCRATCH_DIR=$1
+                                ;;
+        --skip_scratch )        SKIP_SCRATCH=1
                                 ;;
         --skip_trimming )       SKIP_TRIMMOMATIC=1
                                 ;;
@@ -126,7 +138,7 @@ KRAKEN_DB_DIR_PREFIX="/oak/stanford/groups/cgawad/Reference_Files/Kraken2_Fatfre
 NCBI_DB_DIR_PREFIX="/oak/stanford/groups/cgawad/Reference_Files/NCBI_RefSeq_Databases/ncbi_database_"
 NCBI_ANNOTATIONS_DIR="/oak/stanford/groups/cgawad/Reference_Files/NCBI_Annotations"
 
-# Ensure we have the requires variables set and set other variables
+# Ensure we have the required variables set and set other variables
 if ([ -z $FASTQ_DIR ] && [ -z $RESULTS_DIR ]) || [ -z $PROJECT ] || [ -z $PIPELINE_DIR ]; then
     echo "Variables not supplied correctly. Use -h/--help options for assistance. Ending program..."
     exit 1
@@ -136,20 +148,33 @@ if [ -z $FASTQ_DIR ]; then
 elif [ -z $RESULTS_DIR ]; then
     RESULTS_DIR="${FASTQ_DIR}/$(date '+%Y-%m-%d')_${PROJECT}_Results"
 fi
+if [ ! -z $SCRATCH_DIR ] && [ $SKIP_SCRATCH -eq 1 ]; then
+    echo "Variables not supplied correctly. Cannot skip scratch while being provided scratch_dir for use. Exiting with code 1"
+    exit 1
+fi
+if [ -z $SCRATCH_DIR ] && [ $SKIP_SCRATCH -eq 0 ]; then
+    SCRATCH_DIR="/scratch/groups/cgawad/$(date '+%Y-%m-%d')_${PROJECT}_Scratch"
+fi
+if [ -z $SCRATCH_DIR ] && [ $SKIP_SCRATCH -eq 1 ]; then
+    SCRATCH_DIR="$RESULTS_DIR"
+fi
 if [ -z $STD_ERR_OUT_DIR ]; then
     STD_ERR_OUT_DIR="${RESULTS_DIR}/std_err_out_files"
 fi
-# Make results and std error output directories if they don't exist
+# Make directories if they don't exist
 if [ ! -d $FASTQ_DIR ]; then
     mkdir $FASTQ_DIR
 fi
 if [ ! -d $RESULTS_DIR ]; then
     mkdir $RESULTS_DIR
 fi
+if [ ! -d $SCRATCH_DIR ]; then
+    mkdir $SCRATCH_DIR
+fi
 if [ ! -d $STD_ERR_OUT_DIR ]; then
     mkdir $STD_ERR_OUT_DIR
 fi
-OPTIONS=( "--err_out_dir $STD_ERR_OUT_DIR -f $FASTQ_DIR -r $RESULTS_DIR -d $PIPELINE_DIR -p $PROJECT" )
+OPTIONS=( "-f $FASTQ_DIR -r $RESULTS_DIR -d $PIPELINE_DIR -p $PROJECT -s $SCRATCH_DIR --err_out_dir $STD_ERR_OUT_DIR " )
 if [ ! -z $RUN_DIR ] && [ $ONLY_IDENTIFY -eq 1 ]; then
     echo "Variables not supplied correctly. Cannot perform demultiplexing while only identifying data. Exiting with code 1"
     exit 1
@@ -221,10 +246,15 @@ if [ $ONLY_IDENTIFY -eq 1 ]; then
 else
     PIPELINE_STATUS=${STD_ERR_OUT_DIR}/${PROJECT}_pipeline_status.txt
 fi
-cd $RESULTS_DIR
+cd $SCRATCH_DIR
 if [ "$TEMP_PIPELINE_DIR" = "$PIPELINE_DIR" ]; then
-    echo -e "\nSTART: $(date)\nMetagenomics Pipeline\nErr out dir: $STD_ERR_OUT_DIR\nResults dir: $RESULTS_DIR\nProject: $PROJECT" >> $PIPELINE_STATUS
+    echo -e "\nSTART: $(date)\nMetagenomics Pipeline\n\n$PIPELINE_COMMAND\n\nResults dir: $RESULTS_DIR\nProject: $PROJECT\nScratch dir: $SCRATCH_DIR\nErr out dir: $STD_ERR_OUT_DIR" >> $PIPELINE_STATUS
     # Optional variable definitions
+    if [ $SKIP_SCRATCH -eq 0 ]; then
+        echo "Default: Scratch dir is different from Results dir" >> $PIPELINE_STATUS
+    else
+        echo "Option: Scratch dir is the same as Results dir" >> $PIPELINE_STATUS
+    fi
     if [ "$IDENTIFY" != "$PROJECT" ]; then
         echo "Identify: $IDENTIFY" >> $PIPELINE_STATUS
     fi
@@ -286,6 +316,10 @@ if [ $STEP -ne 0 ] && [ $ONLY_IDENTIFY -eq 0 ]; then
             R1_SUFFIX="_R1_001.fastq.gz"
             R2_SUFFIX="_R2_001.fastq.gz"
         fi
+        if [ $(find ${FASTQ_DIR} -maxdepth 1 -name "*${R1_SUFFIX}" | wc -l) -eq 0 ]; then
+            R1_SUFFIX="_R1.fastq.gz"
+            R2_SUFFIX="_R2.fastq.gz"
+        fi
     fi
     SAMPLE_ARRAY=( $(find ${FASTQ_DIR} -maxdepth 1 -name "*${R1_SUFFIX}" -exec basename {} \; | \
         grep -v "Undetermined" | sed "s/${R1_SUFFIX}//") )
@@ -327,12 +361,19 @@ elif [ $STEP -eq 1 ]; then
         TEMP_JOB_COUNT=${#TEMP_SAMPLE_ARRAY[@]}
         echo "Submitting $TEMP_JOB_COUNT jobs for samples $TEMP_ARRAY_START to $(($TEMP_ARRAY_START + ${#TEMP_SAMPLE_ARRAY[@]} - 1))" >> $PIPELINE_STATUS
         TEMP_SAMPLES_STRING=$( IFS=$':'; echo "${TEMP_SAMPLE_ARRAY[*]}" )
+        echo -e "\nsbatch --parsable -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
+            --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/1_process_sample.sh \
+            $FASTQ_DIR $SCRATCH_DIR $R1_SUFFIX $R2_SUFFIX $SKIP_TRIMMOMATIC $REF_FASTA_STRING $REF_NAME_STRING \
+            $KRAKEN_DB_TYPES $KRAKEN_DB_DIR_PREFIX $TOOLS_DIR $SCRIPT_DIR $TEMP_SAMPLES_STRING\n" >> $PIPELINE_STATUS
         DEPENDENCIES+=( $(sbatch --parsable -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
             --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/1_process_sample.sh \
-            $FASTQ_DIR $RESULTS_DIR $R1_SUFFIX $R2_SUFFIX $SKIP_TRIMMOMATIC $REF_FASTA_STRING $REF_NAME_STRING \
+            $FASTQ_DIR $SCRATCH_DIR $R1_SUFFIX $R2_SUFFIX $SKIP_TRIMMOMATIC $REF_FASTA_STRING $REF_NAME_STRING \
             $KRAKEN_DB_TYPES $KRAKEN_DB_DIR_PREFIX $TOOLS_DIR $SCRIPT_DIR $TEMP_SAMPLES_STRING) )
         TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
     done
+    echo -e "\nsbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
+        -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+        ${PIPELINE_DIR}/submit_all.sh --step2 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
     sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
         -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
         ${PIPELINE_DIR}/submit_all.sh --step2 ${OPTIONS[@]}
@@ -409,12 +450,19 @@ if [ $STEP -eq 2 ]; then
         TEMP_JOB_COUNT=${#TEMP_LONG_CONTIG_ARRAY[@]}
         echo "Submitting $TEMP_JOB_COUNT jobs for samples $TEMP_ARRAY_START to $(($TEMP_ARRAY_START + ${#TEMP_LONG_CONTIG_ARRAY[@]} - 1))" >> $PIPELINE_STATUS
         TEMP_LONG_CONTIGS_STRING=$( IFS=$':'; echo "${TEMP_LONG_CONTIG_ARRAY[*]}" )
+        echo -e "\nsbatch --parsable -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
+            --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/2_blast_contigs.sh \
+            $SCRATCH_DIR $TOOLS_DIR $BLAST_DB_TYPES $NCBI_DB_DIR_PREFIX $IDENTIFY \
+            $NUM_ALIGNMENTS $TEMP_LONG_CONTIGS_STRING\n" >> $PIPELINE_STATUS
         DEPENDENCIES+=( $(sbatch --parsable -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
             --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/2_blast_contigs.sh \
-            $RESULTS_DIR $TOOLS_DIR $BLAST_DB_TYPES $NCBI_DB_DIR_PREFIX $IDENTIFY \
+            $SCRATCH_DIR $TOOLS_DIR $BLAST_DB_TYPES $NCBI_DB_DIR_PREFIX $IDENTIFY \
             $NUM_ALIGNMENTS $TEMP_LONG_CONTIGS_STRING) )
         TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
     done
+    echo -e "\nsbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
+        -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+        ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
     sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
         -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
         ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]}
@@ -446,6 +494,8 @@ elif [ $STEP -eq 3 ]; then
     echo "### Parsing BLAST results ### - START: $(date)" >> $PIPELINE_STATUS
     BLAST_DB_TYPES_ARRAY=( $(echo $BLAST_DB_TYPES | sed 's/-/ /g') )
     for DB_TYPE in ${BLAST_DB_TYPES_ARRAY[@]}; do
+        echo -e "\npython3 ${SCRIPT_DIR}/merge_kraken_blast.py $PROJECT $IDENTIFY $DB_TYPE \
+            .blast_results_${DB_TYPE}.json $KRAKEN_DB_TYPES $CONTIG_ALIGN_MINIMUM $PIPELINE_STATUS\n" >> $PIPELINE_STATUS
         python3 ${SCRIPT_DIR}/merge_kraken_blast.py $PROJECT $IDENTIFY $DB_TYPE \
             .blast_results_${DB_TYPE}.json $KRAKEN_DB_TYPES $CONTIG_ALIGN_MINIMUM $PIPELINE_STATUS
     done
@@ -477,9 +527,16 @@ elif [ $STEP -eq 3 ]; then
     #     --ncbi_annotations_dir $NCBI_ANNOTATIONS_DIR --contig_alignment_percent_min $CONTIG_ALIGN_MINIMUM
     # echo "### Processing contamination, Kraken results, BLAST results, and making final figures ### - END: $(date)" >> $PIPELINE_STATUS
     
-    
+    # echo "### Removing intermediate files ### - START: $(date)"
     # rm ${IDENTIFY}.*.kraken_jtree.json
     rm ${IDENTIFY}.*.blast_results_*.json 
     rm ${IDENTIFY}.*.long_contigs.fasta
+    # echo "### Removing intermediate files ### - END: $(date)"
+    
+    if [ "$SCRATCH_DIR" != "$RESULTS_DIR" ]; then
+        echo "### Moving results from scratch dir to results dir ### - START: $(date)"
+        mv $SCRATCH_DIR/* $RESULTS_DIR/*
+        echo "### Moving results from scratch dir to results dir ### - END: $(date)"
+    fi
     echo "END: $(date)" >> $PIPELINE_STATUS
 fi
