@@ -12,9 +12,9 @@ HELP="\
 Purpose: \n\t\
     This pipeline is built to identify bacterial, plasmid, and viral species from pair-end fastq.gz files and remove human contamination \n\n\
 Required arguments: -p/--project <arg> and either -f/--fastq_dir <arg> or -r/--results_dir <arg> \n\
-Optional arguments: -b/--run_dir <arg>, --err_out_dir <arg>, --scratch_dir <arg>, --sample_sheet <arg>, \n\t\
-    --R1_suffix <arg>, --R2_suffix <arg>, --skip_scratch, --skip_trimming, \n\t\
-    --filter_rhesus, --kraken_db_types <arg>, --skip_identify, --only_identify, --identify, \n\t\
+Optional arguments: -s/--scratch_dir <arg>, --err_out_dir <arg>, --skip_scratch, -b/--run_dir <arg>, \n\t\
+    --sample_sheet <arg>, --skip_identify, --only_identify, --identify, \n\t\
+    --R1_suffix <arg>, --R2_suffix <arg>, --skip_trimming, --filter_rhesus, --kraken_db_types <arg>, \n\t\
     --contig_len_min <arg>, --blast_db_types <arg>, --num_alignments <arg>, --contig_align_min <arg>, --slurm <arg> \n\
 Defaults: \n\t\
     If no fastq_dir specified, uses results_dir \n\t\
@@ -22,7 +22,7 @@ Defaults: \n\t\
     scratch_dir: /scratch/groups/cgawad/date_project_Scratch \n\t\
     sample_sheet: SampleSheet.csv \n\t\
     R1_suffix: _L001_R1_001.fastq.gz or _R1_001.fastq.gz or _R1.fastq.gz \n\t\
-    R2_suffix: _L001_R2_001.fastq.gz or _R1_001.fastq.gz or _R1.fastq.gz \n\t\
+    R2_suffix: _L001_R2_001.fastq.gz or _R2_001.fastq.gz or _R2.fastq.gz \n\t\
     kraken_db_types: microbial-plasmid-viral \n\t\
     contig_len_min: 5000 \n\t\
     blast_db_types: nt-plasmid-viral \n\t\
@@ -42,10 +42,10 @@ For more information, read the README.md"
 
 # Reads in command line option arguments and assigns them to variables
 SKIP_TRIMMOMATIC=0
-FILTER_RHESUS=0
-KRAKEN_DB_TYPES="microbial-fungi-protozoa-viral"
 SKIP_IDENTIFY=0
 ONLY_IDENTIFY=0
+FILTER_RHESUS=0
+KRAKEN_DB_TYPES="microbial-fungi-protozoa-viral"
 CONTIG_LENGTH_MINIMUM=5000
 BLAST_DB_TYPES="nt"
 NUM_ALIGNMENTS=250
@@ -56,21 +56,6 @@ while [ "$1" != "" ]; do
     case $1 in
         -h | --help )           echo -e $HELP
                                 exit 0
-                                ;;
-        -b | --run_dir )        shift
-                                RUN_DIR=$1
-                                ;;
-        --sample_sheet )        shift
-                                SAMPLE_SHEET=$1
-                                ;;
-        --R1_suffix )           shift
-                                R1_SUFFIX=$1
-                                ;;
-        --R2_suffix )           shift
-                                R2_SUFFIX=$1
-                                ;;
-        --err_out_dir )         shift
-                                STD_ERR_OUT_DIR=$1
                                 ;;
         -f | --fastq_dir )      shift
                                 FASTQ_DIR=$1
@@ -87,14 +72,16 @@ while [ "$1" != "" ]; do
         -s | --scratch_dir )    shift
                                 SCRATCH_DIR=$1
                                 ;;
+        --err_out_dir )         shift
+                                STD_ERR_OUT_DIR=$1
+                                ;;
         --skip_scratch )        SKIP_SCRATCH=1
                                 ;;
-        --skip_trimming )       SKIP_TRIMMOMATIC=1
+        -b | --run_dir )        shift
+                                RUN_DIR=$1
                                 ;;
-        --filter_rhesus )       FILTER_RHESUS=1
-                                ;;
-        --kraken_db_types )     shift
-                                KRAKEN_DB_TYPES=$1
+        --sample_sheet )        shift
+                                SAMPLE_SHEET=$1
                                 ;;
         --skip_identify )       SKIP_IDENTIFY=1
                                 ;;
@@ -102,6 +89,19 @@ while [ "$1" != "" ]; do
                                 ;;
         --identify )            shift
                                 IDENTIFY=$1
+                                ;;
+        --R1_suffix )           shift
+                                R1_SUFFIX=$1
+                                ;;
+        --R2_suffix )           shift
+                                R2_SUFFIX=$1
+                                ;;
+        --skip_trimming )       SKIP_TRIMMOMATIC=1
+                                ;;
+        --filter_rhesus )       FILTER_RHESUS=1
+                                ;;
+        --kraken_db_types )     shift
+                                KRAKEN_DB_TYPES=$1
                                 ;;
         --contig_len_min )      shift
                                 CONTIG_LENGTH_MINIMUM=$1
@@ -192,21 +192,6 @@ if [ ! -z $RUN_DIR ] && [ ! -z $SAMPLE_SHEET ]; then
     fi
     OPTIONS+=( "--run_dir $RUN_DIR --sample_sheet $SAMPLE_SHEET" )
 fi
-if [ ! -z $R1_SUFFIX ]; then
-    OPTIONS+=( "--R1_suffix $R1_SUFFIX" )
-fi
-if [ ! -z $R2_SUFFIX ]; then
-    OPTIONS+=( "--R2_suffix $R2_SUFFIX" )
-fi
-if [ $SKIP_TRIMMOMATIC -eq 1 ]; then
-    OPTIONS+=( "--skip_trimming" )
-fi
-if [ $FILTER_RHESUS -eq 1 ]; then
-    OPTIONS+=( "--filter_rhesus" )
-fi
-if [ "$KRAKEN_DB_TYPES" != "microbial-plasmid-viral" ]; then
-    OPTIONS+=( "--kraken_db_types $KRAKEN_DB_TYPES" )
-fi
 if [ $SKIP_IDENTIFY -eq 1 ] && [ $ONLY_IDENTIFY -eq 1 ]; then
     echo "Variables not supplied correctly. Please specify either --skip_identify or --only_identify, not both. Exiting with code 1"
     exit 1
@@ -225,6 +210,21 @@ if [ ! -z $IDENTIFY ]; then
     OPTIONS+=( "--identify $IDENTIFY" )
 else
     IDENTIFY=$PROJECT
+fi
+if [ ! -z $R1_SUFFIX ]; then
+    OPTIONS+=( "--R1_suffix $R1_SUFFIX" )
+fi
+if [ ! -z $R2_SUFFIX ]; then
+    OPTIONS+=( "--R2_suffix $R2_SUFFIX" )
+fi
+if [ $SKIP_TRIMMOMATIC -eq 1 ]; then
+    OPTIONS+=( "--skip_trimming" )
+fi
+if [ $FILTER_RHESUS -eq 1 ]; then
+    OPTIONS+=( "--filter_rhesus" )
+fi
+if [ "$KRAKEN_DB_TYPES" != "microbial-plasmid-viral" ]; then
+    OPTIONS+=( "--kraken_db_types $KRAKEN_DB_TYPES" )
 fi
 if [ $CONTIG_LENGTH_MINIMUM -ne 5000 ]; then
     OPTIONS+=( "--contig_len_min $CONTIG_LENGTH_MINIMUM" )
@@ -255,8 +255,14 @@ if [ "$TEMP_PIPELINE_DIR" = "$PIPELINE_DIR" ]; then
     else
         echo "Option: Scratch dir is the same as Results dir" >> $PIPELINE_STATUS
     fi
+    if [ $SKIP_IDENTIFY -eq 1 ]; then
+        echo "Option: Skip identification of data - will only process the fastqs and skip BAM processing" >> $PIPELINE_STATUS
+    fi
+    if [ $ONLY_IDENTIFY -eq 1 ]; then
+        echo "Option: Only identification of data - will only process already constructed BAMs" >> $PIPELINE_STATUS
+    fi
     if [ "$IDENTIFY" != "$PROJECT" ]; then
-        echo "Identify: $IDENTIFY" >> $PIPELINE_STATUS
+        echo "Option: Identify different from Project: $IDENTIFY" >> $PIPELINE_STATUS
     fi
     if [ $SKIP_TRIMMOMATIC -eq 1 ]; then
         echo "Skip trimming - will not run trimmomatic" >> $PIPELINE_STATUS
@@ -289,17 +295,11 @@ if [ "$TEMP_PIPELINE_DIR" = "$PIPELINE_DIR" ]; then
     else
         echo "Contig align minimum: $CONTIG_ALIGN_MINIMUM" >> $PIPELINE_STATUS
     fi
-    if [ $SKIP_IDENTIFY -eq 1 ]; then
-        echo "Skip identification of data - will only process the fastqs, build the contigs, and run Kraken2" >> $PIPELINE_STATUS
-    fi
-    if [ $ONLY_IDENTIFY -eq 1 ]; then
-        echo "Only identification of data - will only BLAST and filter from already built contigs" >> $PIPELINE_STATUS
-    fi
     echo " " >> $PIPELINE_STATUS
 fi
 
 
-if [ ! -z $SLURM_OPTIONS ] || ([ $ONLY_IDENTIFY -eq 1 ] && [ "$TEMP_PIPELINE_DIR" = "$PIPELINE_DIR" ]); then
+if [ ! -z $SLURM_OPTIONS ]; then
     echo "Slurm option used - entire pipeline run will be queued with user parameters" >> $PIPELINE_STATUS
     sbatch -J $PROJECT ${SLURM_OPTIONS[@]} \
         -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
@@ -529,13 +529,13 @@ elif [ $STEP -eq 3 ]; then
     
     # echo "### Removing intermediate files ### - START: $(date)"
     # rm ${IDENTIFY}.*.kraken_jtree.json
-    rm ${IDENTIFY}.*.blast_results_*.json 
-    rm ${IDENTIFY}.*.long_contigs.fasta
+    # rm ${IDENTIFY}.*.blast_results_*.json 
+    # rm ${IDENTIFY}.*.long_contigs.fasta
     # echo "### Removing intermediate files ### - END: $(date)"
     
     if [ "$SCRATCH_DIR" != "$RESULTS_DIR" ]; then
         echo "### Moving results from scratch dir to results dir ### - START: $(date)"
-        mv $SCRATCH_DIR/* $RESULTS_DIR/*
+        mv $SCRATCH_DIR/* $RESULTS_DIR/
         echo "### Moving results from scratch dir to results dir ### - END: $(date)"
     fi
     echo "END: $(date)" >> $PIPELINE_STATUS
