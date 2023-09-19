@@ -41,9 +41,10 @@ Run with demultiplexing, fastq directory, and results directory: \n\t\
 For more information, read the README.md"
 
 # Reads in command line option arguments and assigns them to variables
-SKIP_TRIMMOMATIC=0
 SKIP_IDENTIFY=0
 ONLY_IDENTIFY=0
+SKIP_TRIMMOMATIC=0
+RNA=0
 FILTER_RHESUS=0
 KRAKEN_DB_TYPES="microbial-fungi-protozoa-viral"
 CONTIG_LENGTH_MINIMUM=5000
@@ -51,6 +52,7 @@ BLAST_DB_TYPES="nt"
 NUM_ALIGNMENTS=250
 CONTIG_ALIGN_MINIMUM=90
 STEP=0
+TEMP_ARRAY_START=0
 DEPENDENCIES=()
 while [ "$1" != "" ]; do
     case $1 in
@@ -98,6 +100,8 @@ while [ "$1" != "" ]; do
                                 ;;
         --skip_trimming )       SKIP_TRIMMOMATIC=1
                                 ;;
+        --rna )                 RNA=1
+                                ;;
         --filter_rhesus )       FILTER_RHESUS=1
                                 ;;
         --kraken_db_types )     shift
@@ -121,6 +125,9 @@ while [ "$1" != "" ]; do
                                 ;;
         --step3 )               STEP=3
                                 ;;
+        --temp_array_start )    shift
+                                TEMP_ARRAY_START=$1
+                                ;;
         --slurm )               shift
                                 SLURM_OPTIONS=${@:1}
                                 ;;
@@ -129,6 +136,7 @@ while [ "$1" != "" ]; do
 done
 
 # Hardcoded paths and variables
+TEMP_ARRAY_INCREMENT=1000
 REFERENCE_DIR="/oak/stanford/groups/cgawad/Reference_Files/GATK_Resource_Bundle_hg38"
 TOOLS_DIR="/oak/stanford/groups/cgawad/Sequencing_Analysis_Tools"
 REF_FASTA="${REFERENCE_DIR}/Homo_sapiens_assembly38.fasta"
@@ -220,8 +228,16 @@ fi
 if [ $SKIP_TRIMMOMATIC -eq 1 ]; then
     OPTIONS+=( "--skip_trimming" )
 fi
+if [ $RNA -eq 1 ]; then
+    OPTIONS+=( "--rna" )
+fi
 if [ $FILTER_RHESUS -eq 1 ]; then
     OPTIONS+=( "--filter_rhesus" )
+    REF_FASTA_STRING="${REF_FASTA}:${RHESUS_FASTA}"
+    REF_NAME_STRING="human:rhesus"
+else
+    REF_FASTA_STRING="${REF_FASTA}"
+    REF_NAME_STRING="human"
 fi
 if [ "$KRAKEN_DB_TYPES" != "microbial-plasmid-viral" ]; then
     OPTIONS+=( "--kraken_db_types $KRAKEN_DB_TYPES" )
@@ -266,6 +282,9 @@ if [ "$TEMP_PIPELINE_DIR" = "$PIPELINE_DIR" ]; then
     fi
     if [ $SKIP_TRIMMOMATIC -eq 1 ]; then
         echo "Skip trimming - will not run trimmomatic" >> $PIPELINE_STATUS
+    fi
+    if [ $RNA -eq 1 ]; then
+        echo "Option: Expecting RNA input and will align using STAR instead of BWA" >> $PIPELINE_STATUS
     fi
     if [ $FILTER_RHESUS -eq 1 ]; then
         echo "Filter rhesus - will remove reads that align to macaca mulatta rhesus monkey" >> $PIPELINE_STATUS
@@ -344,39 +363,43 @@ if [ $STEP -eq 0 ]; then
         -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
         ${PIPELINE_DIR}/submit_all.sh --step1 ${OPTIONS[@]}
 elif [ $STEP -eq 1 ]; then
-    echo "### De novo assembling contigs ### - START: $(date)" >> $PIPELINE_STATUS
-    JOB_COUNT=${#SAMPLE_ARRAY[@]}
-    if [ $FILTER_RHESUS -eq 1 ]; then
-        REF_FASTA_STRING="${REF_FASTA}:${RHESUS_FASTA}"
-        REF_NAME_STRING="human:rhesus"
-    else
-        REF_FASTA_STRING="${REF_FASTA}"
-        REF_NAME_STRING="human"
+    if [ $TEMP_ARRAY_START -eq 0 ]; then
+        echo "### De novo assembling contigs ### - START: $(date)" >> $PIPELINE_STATUS
+        JOB_COUNT=${#SAMPLE_ARRAY[@]}
+        echo "Process sample jobs to run: $JOB_COUNT" >> $PIPELINE_STATUS
+        TEMP_ARRAY_START=1
     fi
-    echo "Process sample jobs to run: $JOB_COUNT" >> $PIPELINE_STATUS
-    TEMP_ARRAY_INCREMENT=1000
-    TEMP_ARRAY_START=1
-    while [ $TEMP_ARRAY_START -le ${#SAMPLE_ARRAY[@]} ]; do
-        TEMP_SAMPLE_ARRAY=( ${SAMPLE_ARRAY[@]:$(($TEMP_ARRAY_START - 1)):$TEMP_ARRAY_INCREMENT} )
-        TEMP_JOB_COUNT=${#TEMP_SAMPLE_ARRAY[@]}
-        echo "Submitting $TEMP_JOB_COUNT jobs for samples $TEMP_ARRAY_START to $(($TEMP_ARRAY_START + ${#TEMP_SAMPLE_ARRAY[@]} - 1))" >> $PIPELINE_STATUS
-        TEMP_SAMPLES_STRING=$( IFS=$':'; echo "${TEMP_SAMPLE_ARRAY[*]}" )
-        echo -e "\nsbatch --parsable -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
-            --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/1_process_sample.sh \
-            $FASTQ_DIR $SCRATCH_DIR $R1_SUFFIX $R2_SUFFIX $SKIP_TRIMMOMATIC $REF_FASTA_STRING $REF_NAME_STRING \
-            $KRAKEN_DB_TYPES $KRAKEN_DB_DIR_PREFIX $TOOLS_DIR $SCRIPT_DIR $TEMP_SAMPLES_STRING\n" >> $PIPELINE_STATUS
-        DEPENDENCIES+=( $(sbatch --parsable -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
-            --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/1_process_sample.sh \
-            $FASTQ_DIR $SCRATCH_DIR $R1_SUFFIX $R2_SUFFIX $SKIP_TRIMMOMATIC $REF_FASTA_STRING $REF_NAME_STRING \
-            $KRAKEN_DB_TYPES $KRAKEN_DB_DIR_PREFIX $TOOLS_DIR $SCRIPT_DIR $TEMP_SAMPLES_STRING) )
-        TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
-    done
-    echo -e "\nsbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
-        -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
-        ${PIPELINE_DIR}/submit_all.sh --step2 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
-    sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
-        -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
-        ${PIPELINE_DIR}/submit_all.sh --step2 ${OPTIONS[@]}
+    
+    TEMP_SAMPLE_ARRAY=( ${SAMPLE_ARRAY[@]:$(($TEMP_ARRAY_START - 1)):$TEMP_ARRAY_INCREMENT} )
+    TEMP_JOB_COUNT=${#TEMP_SAMPLE_ARRAY[@]}
+    echo "Submitting $TEMP_JOB_COUNT jobs for samples $TEMP_ARRAY_START to $(($TEMP_ARRAY_START + ${#TEMP_SAMPLE_ARRAY[@]} - 1))" >> $PIPELINE_STATUS
+    TEMP_SAMPLES_STRING=$( IFS=$':'; echo "${TEMP_SAMPLE_ARRAY[*]}" )
+    echo -e "\nsbatch --parsable -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
+        --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/1_process_sample.sh \
+        $FASTQ_DIR $SCRATCH_DIR $R1_SUFFIX $R2_SUFFIX $SKIP_TRIMMOMATIC $RNA $REF_FASTA_STRING $REF_NAME_STRING \
+        $KRAKEN_DB_TYPES $KRAKEN_DB_DIR_PREFIX $TOOLS_DIR $SCRIPT_DIR $TEMP_SAMPLES_STRING\n" >> $PIPELINE_STATUS
+    DEPENDENCIES+=( $(sbatch --parsable -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
+        --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/1_process_sample.sh \
+        $FASTQ_DIR $SCRATCH_DIR $R1_SUFFIX $R2_SUFFIX $SKIP_TRIMMOMATIC $RNA $REF_FASTA_STRING $REF_NAME_STRING \
+        $KRAKEN_DB_TYPES $KRAKEN_DB_DIR_PREFIX $TOOLS_DIR $SCRIPT_DIR $TEMP_SAMPLES_STRING) )
+    TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
+    echo -e "$(date)\nIncrement: $TEMP_ARRAY_INCREMENT\nNew start: $TEMP_ARRAY_START" >> $PIPELINE_STATUS
+    
+    if [ $TEMP_ARRAY_START -le ${#SAMPLE_ARRAY[@]} ]; then
+        echo -e "\nsbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
+            -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+            ${PIPELINE_DIR}/submit_all.sh --step1 --temp_array_start $TEMP_ARRAY_START ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
+        sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
+            -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+            ${PIPELINE_DIR}/submit_all.sh --step1 --temp_array_start $TEMP_ARRAY_START ${OPTIONS[@]}
+    else
+        echo -e "\nsbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
+            -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+            ${PIPELINE_DIR}/submit_all.sh --step2 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
+        sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
+            -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+            ${PIPELINE_DIR}/submit_all.sh --step2 ${OPTIONS[@]}
+    fi
 elif [ $STEP -eq 2 ] && [ $ONLY_IDENTIFY -eq 0 ]; then
     KRAKEN_DB_TYPE_ARRAY=( $(echo $KRAKEN_DB_TYPES | sed 's/-/ /g') )
     SAMPLE_COUNT=1
@@ -423,49 +446,61 @@ fi
 
 
 if [ $STEP -eq 2 ]; then
-    ml python/3.6.1 biology py-biopython/1.70_py27
-    ml python/3.6.1 py-pandas/0.23.0_py36 py-numpy/1.14.3_py36
-
-
-    echo "### Organzing contigs ### - START: $(date)" >> $PIPELINE_STATUS
-    SAMPLES_STRING=$( IFS=$':'; echo "${SAMPLE_ARRAY[*]}" )
-    python3 ${SCRIPT_DIR}/organize_contigs.py $IDENTIFY $KRAKEN_DB_TYPES \
-        "_kraken_contigs.fasta" $CONTIG_LENGTH_MINIMUM $PIPELINE_STATUS
-    if [ $(ls ${IDENTIFY}.*.long_contigs.fasta | wc -l) -eq 0 ]; then
-        echo "No contigs longer than $CONTIG_LENGTH_MINIMUM. Exiting with code 1" >> $PIPELINE_STATUS
-        echo "END: $(date)" >> $PIPELINE_STATUS
-        exit 1
-    fi
-    echo "### Organzing contigs ### - END: $(date)" >> $PIPELINE_STATUS
-
+    if [ $TEMP_ARRAY_START -eq 0 ]; then
+        ml python/3.6.1 biology py-biopython/1.70_py27
+        ml python/3.6.1 py-pandas/0.23.0_py36 py-numpy/1.14.3_py36
         
-    echo "### BLAST aligning contigs ### - START: $(date)" >> $PIPELINE_STATUS
-    LONG_CONTIG_ARRAY=( $(ls ${IDENTIFY}.*.long_contigs.fasta) )
-    JOB_COUNT=${#LONG_CONTIG_ARRAY[@]}
-    echo "BLAST jobs to run: $JOB_COUNT" >> $PIPELINE_STATUS
-    TEMP_ARRAY_INCREMENT=1000
-    TEMP_ARRAY_START=1
-    while [ $TEMP_ARRAY_START -le ${#LONG_CONTIG_ARRAY[@]} ]; do
-        TEMP_LONG_CONTIG_ARRAY=( ${LONG_CONTIG_ARRAY[@]:$(($TEMP_ARRAY_START - 1)):$TEMP_ARRAY_INCREMENT} )
-        TEMP_JOB_COUNT=${#TEMP_LONG_CONTIG_ARRAY[@]}
-        echo "Submitting $TEMP_JOB_COUNT jobs for samples $TEMP_ARRAY_START to $(($TEMP_ARRAY_START + ${#TEMP_LONG_CONTIG_ARRAY[@]} - 1))" >> $PIPELINE_STATUS
-        TEMP_LONG_CONTIGS_STRING=$( IFS=$':'; echo "${TEMP_LONG_CONTIG_ARRAY[*]}" )
-        echo -e "\nsbatch --parsable -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
-            --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/2_blast_contigs.sh \
-            $SCRATCH_DIR $TOOLS_DIR $BLAST_DB_TYPES $NCBI_DB_DIR_PREFIX $IDENTIFY \
-            $NUM_ALIGNMENTS $TEMP_LONG_CONTIGS_STRING\n" >> $PIPELINE_STATUS
-        DEPENDENCIES+=( $(sbatch --parsable -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
-            --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/2_blast_contigs.sh \
-            $SCRATCH_DIR $TOOLS_DIR $BLAST_DB_TYPES $NCBI_DB_DIR_PREFIX $IDENTIFY \
-            $NUM_ALIGNMENTS $TEMP_LONG_CONTIGS_STRING) )
-        TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
-    done
-    echo -e "\nsbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
-        -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
-        ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
-    sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
-        -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
-        ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]}
+
+        echo "### Organzing contigs ### - START: $(date)" >> $PIPELINE_STATUS
+        SAMPLES_STRING=$( IFS=$':'; echo "${SAMPLE_ARRAY[*]}" )
+        python3 ${SCRIPT_DIR}/organize_contigs.py $IDENTIFY $KRAKEN_DB_TYPES \
+            "_kraken_contigs.fasta" $CONTIG_LENGTH_MINIMUM $PIPELINE_STATUS
+        if [ $(ls ${IDENTIFY}.*.long_contigs.fasta | wc -l) -eq 0 ]; then
+            echo "No contigs longer than $CONTIG_LENGTH_MINIMUM. Exiting with code 1" >> $PIPELINE_STATUS
+            echo "END: $(date)" >> $PIPELINE_STATUS
+            exit 1
+        fi
+        echo "### Organzing contigs ### - END: $(date)" >> $PIPELINE_STATUS
+
+
+        echo "### BLAST aligning contigs ### - START: $(date)" >> $PIPELINE_STATUS
+        LONG_CONTIG_ARRAY=( $(ls ${IDENTIFY}.*.long_contigs.fasta) )
+        JOB_COUNT=${#LONG_CONTIG_ARRAY[@]}
+        echo "BLAST jobs to run: $JOB_COUNT" >> $PIPELINE_STATUS
+        TEMP_ARRAY_INCREMENT=1000
+        TEMP_ARRAY_START=1
+    fi
+    
+    TEMP_LONG_CONTIG_ARRAY=( ${LONG_CONTIG_ARRAY[@]:$(($TEMP_ARRAY_START - 1)):$TEMP_ARRAY_INCREMENT} )
+    TEMP_JOB_COUNT=${#TEMP_LONG_CONTIG_ARRAY[@]}
+    echo "Submitting $TEMP_JOB_COUNT jobs for samples $TEMP_ARRAY_START to $(($TEMP_ARRAY_START + ${#TEMP_LONG_CONTIG_ARRAY[@]} - 1))" >> $PIPELINE_STATUS
+    TEMP_LONG_CONTIGS_STRING=$( IFS=$':'; echo "${TEMP_LONG_CONTIG_ARRAY[*]}" )
+    echo -e "\nsbatch --parsable -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
+        --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/2_blast_contigs.sh \
+        $SCRATCH_DIR $TOOLS_DIR $BLAST_DB_TYPES $NCBI_DB_DIR_PREFIX $IDENTIFY \
+        $NUM_ALIGNMENTS $TEMP_LONG_CONTIGS_STRING\n" >> $PIPELINE_STATUS
+    DEPENDENCIES+=( $(sbatch --parsable -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
+        --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/2_blast_contigs.sh \
+        $SCRATCH_DIR $TOOLS_DIR $BLAST_DB_TYPES $NCBI_DB_DIR_PREFIX $IDENTIFY \
+        $NUM_ALIGNMENTS $TEMP_LONG_CONTIGS_STRING) )
+    TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
+    echo -e "$(date)\nNew start: $TEMP_ARRAY_START\nIncrement: $TEMP_ARRAY_INCREMENT" >> $PIPELINE_STATUS
+    
+    if [ $TEMP_ARRAY_START -le ${#FASTQ_ARRAY[@]} ]; then
+        echo -e "\nsbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
+            -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+            ${PIPELINE_DIR}/submit_all.sh --step2 --temp_array_start $TEMP_ARRAY_START ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
+        sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
+            -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+            ${PIPELINE_DIR}/submit_all.sh --step2 --temp_array_start $TEMP_ARRAY_START ${OPTIONS[@]}
+    else
+        echo -e "\nsbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
+            -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+            ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
+        sbatch --dependency=afterany:$( IFS=$':'; echo "${DEPENDENCIES[*]}" ) -J $PROJECT \
+            -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+            ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]}
+    fi
 elif [ $STEP -eq 3 ]; then
     BLAST_DB_TYPES_ARRAY=( $(echo $BLAST_DB_TYPES | sed 's/-/ /g') )
     SAMPLE_COUNT=1
