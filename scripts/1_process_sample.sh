@@ -208,17 +208,16 @@ for DB_TYPE in ${KRAKEN_DB_TYPE_ARRAY[@]}; do
     rm ${SAMPLE}_${DB_TYPE}_kraken_vs_ref_filtered.tsv
     echo "### Consolidating final species files for $DB_TYPE results ### - END: $(date)"
 done
-rm ${SAMPLE}_ref_filtered.sam
 
 if [ ! -f ${SAMPLE}_${KRAKEN_DB_TYPE_ARRAY[0]}_kraken_report.tsv ]; then
     echo "Final file ${SAMPLE}_${KRAKEN_DB_TYPE_ARRAY[0]}_kraken_report.tsv not found. Exiting with code 1"
     exit 1
 fi
-# if [ $SKIP_TRIMMOMATIC -eq 0 ]; then
-#     rm ${SAMPLE}_trimmomatic_log.txt
-#     rm $R1_FASTQ $R2_FASTQ
-#     rm $UNPAIRED_R1_FASTQ $UNPAIRED_R2_FASTQ
-# fi
-# rm ${SAMPLE}_ref_filtered${R1_SUFFIX} ${SAMPLE}_ref_filtered${R2_SUFFIX}
-# rm ${SAMPLE}_ref_filtered.bam ${SAMPLE}_ref_filtered.bam.bai
+if [ $SKIP_TRIMMOMATIC -eq 0 ]; then
+    rm ${SAMPLE}_trimmomatic_log.txt
+    rm $R1_FASTQ $R2_FASTQ
+    rm $UNPAIRED_R1_FASTQ $UNPAIRED_R2_FASTQ
+fi
+rm ${SAMPLE}_ref_filtered${R1_SUFFIX} ${SAMPLE}_ref_filtered${R2_SUFFIX}
+rm ${SAMPLE}_ref_filtered.bam ${SAMPLE}_ref_filtered.bam.bai
 echo -e "END: $(date)\nRuntime: $(($(date +%s)-$START_TIME)) seconds"
