@@ -187,9 +187,9 @@ if [ ! -z $RUN_DIR ] && [ $ONLY_IDENTIFY -eq 1 ]; then
     echo "Variables not supplied correctly. Cannot perform demultiplexing while only identifying data. Exiting with code 1"
     exit 1
 fi
-if [ ! -z $RUN_DIR ]; then
+if [ ! -z $RUN_DIR ] && [ -z $SAMPLE_SHEET ]; then
     SAMPLE_SHEET="${RUN_DIR}/SampleSheet.csv"
-elif [ ! -z $SAMPLE_SHEET ]; then
+elif [ -z $RUN_DIR ] && [ ! -z $SAMPLE_SHEET ]; then
     echo "Variables not supplied correctly. Please specify a run diretory for demultiplexing with --run_dir. Exiting with code 1"
     exit 1
 fi
@@ -199,6 +199,9 @@ if [ ! -z $RUN_DIR ] && [ ! -z $SAMPLE_SHEET ]; then
         exit 1
     fi
     OPTIONS+=( "--run_dir $RUN_DIR --sample_sheet $SAMPLE_SHEET" )
+fi
+if [ $STEP -eq 0 ] && [ -z $RUN_DIR ]; then
+    STEP=1
 fi
 if [ $SKIP_IDENTIFY -eq 1 ] && [ $ONLY_IDENTIFY -eq 1 ]; then
     echo "Variables not supplied correctly. Please specify either --skip_identify or --only_identify, not both. Exiting with code 1"
@@ -210,9 +213,6 @@ elif [ $ONLY_IDENTIFY -eq 1 ]; then
     if [ $STEP -eq 0 ]; then
         STEP=2
     fi
-fi
-if [ $STEP -eq 0 ] && [ -z $RUN_DIR ]; then
-    STEP=1
 fi
 if [ ! -z $IDENTIFY ]; then
     OPTIONS+=( "--identify $IDENTIFY" )
