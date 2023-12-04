@@ -17,7 +17,7 @@ LONG_CONTIG_ARRAY=( $(echo $7 | sed 's/:/ /g') )
 CONTIG=${LONG_CONTIG_ARRAY[$(( $SLURM_ARRAY_TASK_ID - 1 ))]}
 SAMPLE=$(echo $CONTIG | sed "s/${IDENTIFY}.//" | sed "s/.long_contigs.fasta//")
 
-echo -e "START: $(date)\nMetagenomics pipeline\nResults dir: $SCRATCH_DIR\nSlurm ID: $SLURM_ARRAY_TASK_ID\nContig: $CONTIG\nSample: $SAMPLE"
+echo -e "START: $(date)\nMetagenomics pipeline\nScratch dir: $SCRATCH_DIR\nContig: $CONTIG\nSample: $SAMPLE"
 cd $SCRATCH_DIR
 
 for DB_TYPE in ${BLAST_DB_TYPES_ARRAY[@]}; do

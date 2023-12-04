@@ -22,7 +22,7 @@ SCRIPT_DIR=${13}
 SAMPLE_ARRAY=( $(echo ${14} | sed 's/:/ /g') )
 SAMPLE=${SAMPLE_ARRAY[$(( $SLURM_ARRAY_TASK_ID - 1 ))]}
 
-echo -e "START: $(date)\nMetagenomics pipeline\nFastq dir: $FASTQ_DIR\nResults dir: $SCRATCH_DIR\nSample: $SAMPLE"
+echo -e "START: $(date)\nMetagenomics pipeline\nFastq dir: $FASTQ_DIR\nScratch dir: $SCRATCH_DIR\nSample: $SAMPLE"
 cd $SCRATCH_DIR
 
 ml java/11.0.11 perl python/3.6.1 py-pandas/0.23.0_py36
