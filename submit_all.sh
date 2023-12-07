@@ -41,6 +41,7 @@ Run with demultiplexing, fastq directory, and results directory: \n\t\
 For more information, read the README.md"
 
 # Reads in command line option arguments and assigns them to variables
+SKIP_SCRATCH=0
 SKIP_IDENTIFY=0
 ONLY_IDENTIFY=0
 SKIP_TRIMMOMATIC=0
