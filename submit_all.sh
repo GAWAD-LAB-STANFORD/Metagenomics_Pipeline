@@ -398,6 +398,8 @@ elif [ $STEP -eq 2 ] && [ $ONLY_IDENTIFY -eq 0 ]; then
     for SAMPLE in ${SAMPLE_ARRAY[@]}; do
         if [ ! -f ${SAMPLE}.${KRAKEN_DB_TYPE_ARRAY[0]}_kraken_contigs.fasta ]; then
             echo -e "\t${SAMPLE}.${KRAKEN_DB_TYPE_ARRAY[0]}_kraken_contigs.fasta file not found" >> $PIPELINE_STATUS
+        else
+            rm ${STD_ERR_OUT_DIR}/*_${SAMPLE_COUNT}_1_process_sample.out ${STD_ERR_OUT_DIR}/*_${SAMPLE_COUNT}_1_process_sample.err
         fi
         SAMPLE_COUNT=$((SAMPLE_COUNT+1))
     done
@@ -409,7 +411,6 @@ elif [ $STEP -eq 2 ] && [ $ONLY_IDENTIFY -eq 0 ]; then
         exit 1
     else
         echo "$CONTIG_COUNT contigs out of a possible $MAX_RESULTS maximum" >> $PIPELINE_STATUS
-        # rm ${STD_ERR_OUT_DIR}/*1_process_sample.out ${STD_ERR_OUT_DIR}/*1_process_sample.out
     fi
     echo "### De novo assembling contigs ### - END: $(date)" >> $PIPELINE_STATUS
     
@@ -502,6 +503,8 @@ elif [ $STEP -eq 3 ]; then
         for DB_TYPE in ${BLAST_DB_TYPES_ARRAY[@]}; do
             if [ ! -f ${IDENTIFY}.${SAMPLE}.blast_results_${DB_TYPE}.json ]; then
                 echo -e "\tSample number $SAMPLE_COUNT - ${IDENTIFY}.${SAMPLE}.blast_results_${DB_TYPE}.json file not found" >> $PIPELINE_STATUS
+            else
+                rm ${STD_ERR_OUT_DIR}/*_${SAMPLE_COUNT}_2_blast_contigs.out ${STD_ERR_OUT_DIR}/*_${SAMPLE_COUNT}_2_blast_contigs.err
             fi
         done
         SAMPLE_COUNT=$((SAMPLE_COUNT+1))
@@ -514,7 +517,6 @@ elif [ $STEP -eq 3 ]; then
         exit 1
     else
         echo "$BLAST_RESULTS_COUNT BLAST results out of a possible $MAX_RESULTS maximum" >> $PIPELINE_STATUS
-        # rm ${STD_ERR_OUT_DIR}/*2_blast_contigs.out ${STD_ERR_OUT_DIR}/*2_blast_contigs.err
     fi
     echo "### BLAST aligning contigs ### - END: $(date)" >> $PIPELINE_STATUS
     
