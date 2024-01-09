@@ -31,10 +31,10 @@
         - If you do not specify a results directory, the program will make a new folder with the current date in the name within the fastq directory 
     - Specify the project name for the final resulting VCF that will be made using *-p* or *--project*
 - Optional arguments: -s/--scratch_dir >arg<, --err_out_dir >arg<, --skip_scratch, -b/--run_dir >arg<, --sample_sheet >arg<, --skip_identify, --only_identify, --identify, --R1_suffix >arg<, --R2_suffix >arg<, --skip_trimming, --filter_rhesus, --kraken_db_types >arg<, --contig_len_min >arg<, --blast_db_types >arg<, --num_alignments >arg<, --contig_align_min >arg<, --slurm >arg<
-    - You can specify a directory to perform all intermediate steps in with *-s* or *--scratch_dir*
-    - You can specify a directory to output the standard error and out print statements of all jobs to using *--err_out_dir*
+    - If you want to specify a directory to perform all intermediate steps in, specify with *-s* or *--scratch_dir*
+    - If you want to specify a directory to output the standard error and out print statements of all jobs to, specify with *--err_out_dir*
     - If you want to skip having the pipeline run intermediate steps in scratch, use *--skip_scratch*
-    - You can have the script demultiplex your BCL files into fastq.gz files by specifying a run folder using *-b* or *--run_dir*. The program will look for a sample sheet called SampleSheet.csv in the first level within the run_dir or you can specify a different sample sheet with *--sample_sheet*. The program will make the fastq directory if it does not exist and tell you the sizes of undeteremined vs fully demultiplexed reads
+    - If you want the script to demultiplex your BCL files into fastq.gz files, specify the run folder with *-b* or *--run_dir*. The program will look for a sample sheet called SampleSheet.csv in the first level within the run_dir or you can specify a different sample sheet with *--sample_sheet*. The program will make the fastq directory if it does not exist and tell you the sizes of undeteremined vs fully demultiplexed reads
     - If you only want to process the fastqs, build the contigs, and run Kraken2, add the *--skip_identify* option and only the first phase of the pipeline will be run
     - If you want to BLAST your data, filter the results, and make the final figures using already existing contig files, you can use the *--only_identify*
     - If you want to name the results from the 2nd half the pipeline differently from the 1st half, which would be helpful in the case where you want to perform numerous different and simultaneous identification and filtering runs on the same data, add the *--identify* option with a different argument from *--project*
@@ -45,7 +45,7 @@
     - You can change the default minimum length for contigs that are kept from 5000 to a chosen number using *--contig_len_min*
     - If you want to use different BLAST databases from the default, specify which ones you want to use with *--blast_db_types*
     - If you want to only have returned a maximum number of BLAST results, choose your maximum number using *--num_alignments*
-    - You can change the default minimum contig alignment for BLAST results from 0.9 (90%) to a chosen number using *--contig_align_min*
+    - If you want to change the default minimum contig alignment for BLAST results from 0.9 (90%) to a chosen number, specify with *--query_align_min*
     - Besides the already implemented job name and standard error and output print statements, you can specify additional slurm commands for the pipeline job following the use of the *--slurm* option. If you use this option, **make sure it is the last one you use**
         - A useful example would be setting a future time to run the job and asking for email notifications like so:
 
