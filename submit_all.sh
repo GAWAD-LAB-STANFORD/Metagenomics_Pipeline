@@ -166,19 +166,14 @@ fi
 if [ -z $STD_ERR_OUT_DIR ]; then
     STD_ERR_OUT_DIR="${RESULTS_DIR}/std_err_out_files"
 fi
+
 # Make directories if they don't exist
-if [ ! -d $FASTQ_DIR ]; then
-    mkdir $FASTQ_DIR
-fi
-if [ ! -d $RESULTS_DIR ]; then
-    mkdir $RESULTS_DIR
-fi
-if [ ! -d $SCRATCH_DIR ]; then
-    mkdir $SCRATCH_DIR
-fi
-if [ ! -d $STD_ERR_OUT_DIR ]; then
-    mkdir $STD_ERR_OUT_DIR
-fi
+mkdir -p $FASTQ_DIR
+mkdir -p $RESULTS_DIR
+mkdir -p $SCRATCH_DIR
+mkdir -p $STD_ERR_OUT_DIR
+
+# Add parameters/arguments to OPTIONS variable to retain them with each subsequent pipeline resubmission
 OPTIONS=( "-f $FASTQ_DIR -r $RESULTS_DIR -d $PIPELINE_DIR -p $PROJECT -s $SCRATCH_DIR --err_out_dir $STD_ERR_OUT_DIR " )
 if [ ! -z $RUN_DIR ] && [ $ONLY_IDENTIFY -eq 1 ]; then
     echo "Variables not supplied correctly. Cannot perform demultiplexing while only identifying data. Exiting with code 1"
@@ -246,7 +241,7 @@ if [ $CONTIG_ALIGN_MINIMUM -ne 90 ]; then
     OPTIONS+=( "--contig_align_min $CONTIG_ALIGN_MINIMUM" )
 fi
 
-
+# On first run, stdout all options from OPTIONS variable for pipeline resubmission parameters/arguments
 TEMP_PIPELINE_DIR="$( cd "$( dirname "$0" )" && pwd )"
 if [ $ONLY_IDENTIFY -eq 1 ]; then
     PIPELINE_STATUS=${STD_ERR_OUT_DIR}/${IDENTIFY}_pipeline_status.txt
@@ -255,57 +250,8 @@ else
 fi
 cd $SCRATCH_DIR
 if [ "$TEMP_PIPELINE_DIR" = "$PIPELINE_DIR" ]; then
-    echo -e "\nSTART: $(date)\nMetagenomics Pipeline\n\n$PIPELINE_COMMAND\n\nProject: $PROJECT\nResults dir: $RESULTS_DIR\nFastq dir: $FASTQ_DIR\nScratch dir: $SCRATCH_DIR\nErr out dir: $STD_ERR_OUT_DIR" >> $PIPELINE_STATUS
-    # Optional variable definitions
-    if [ $SKIP_SCRATCH -eq 0 ]; then
-        echo "Default: Scratch dir is different from Results dir" >> $PIPELINE_STATUS
-    else
-        echo "Option: Scratch dir is the same as Results dir" >> $PIPELINE_STATUS
-    fi
-    if [ $SKIP_IDENTIFY -eq 1 ]; then
-        echo "Option: Skip identification of data - will only process the fastqs and skip BAM processing" >> $PIPELINE_STATUS
-    fi
-    if [ $ONLY_IDENTIFY -eq 1 ]; then
-        echo "Option: Only identification of data - will only process already constructed BAMs" >> $PIPELINE_STATUS
-    fi
-    if [ "$IDENTIFY" != "$PROJECT" ]; then
-        echo "Option: Identify different from Project: $IDENTIFY" >> $PIPELINE_STATUS
-    fi
-    if [ $SKIP_TRIMMOMATIC -eq 1 ]; then
-        echo "Skip trimming - will not run trimmomatic" >> $PIPELINE_STATUS
-    fi
-    if [ $RNA -eq 1 ]; then
-        echo "Option: Expecting RNA input and will align using STAR instead of BWA" >> $PIPELINE_STATUS
-    fi
-    if [ $FILTER_RHESUS -eq 1 ]; then
-        echo "Filter rhesus - will remove reads that align to macaca mulatta rhesus monkey" >> $PIPELINE_STATUS
-    fi
-    if [ "$BLAST_DB_TYPES" = "nt-plasmid-viral" ]; then
-        echo "Kraken db types: microbial-viral-plasmid (default)" >> $PIPELINE_STATUS
-    else
-        echo "Kraken db types: $KRAKEN_DB_TYPES" >> $PIPELINE_STATUS
-    fi
-    if [ $CONTIG_LENGTH_MINIMUM -eq 5000 ]; then
-        echo "Contig length minimum: 5000 (default)" >> $PIPELINE_STATUS
-    else
-        echo "Contig length minimum: $CONTIG_LENGTH_MINIMUM" >> $PIPELINE_STATUS
-    fi
-    if [ "$BLAST_DB_TYPES" = "nt-plasmid-viral" ]; then
-        echo "Blast db types: nt-plasmid-viral (default)" >> $PIPELINE_STATUS
-    else
-        echo "Blast db types: $BLAST_DB_TYPES" >> $PIPELINE_STATUS
-    fi
-    if [ $NUM_ALIGNMENTS -eq 250 ]; then
-        echo "Num alignments: 250 (default)" >> $PIPELINE_STATUS
-    else
-        echo "Num alignments: $NUM_ALIGNMENTS" >> $PIPELINE_STATUS
-    fi
-    if [ $CONTIG_ALIGN_MINIMUM -eq 90 ]; then
-        echo "Contig align minimum: 90 (default)" >> $PIPELINE_STATUS
-    else
-        echo "Contig align minimum: $CONTIG_ALIGN_MINIMUM" >> $PIPELINE_STATUS
-    fi
-    echo " " >> $PIPELINE_STATUS
+    echo -e "\nSTART: $(date)\nMetagenomics Pipeline\n\n$PIPELINE_DIR/submit_all.sh $PIPELINE_COMMAND\n\nProject: $PROJECT\nResults dir: $RESULTS_DIR\nFastq dir: $FASTQ_DIR\nScratch dir: $SCRATCH_DIR\nErr out dir: $STD_ERR_OUT_DIR" >> $PIPELINE_STATUS
+    echo -e "\nOPTIONS variable holding parameters/arguments for pipeline resubmission: ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
 fi
 
 
@@ -344,10 +290,16 @@ fi
 if [ $STEP -eq 0 ] && [ ! -z $RUN_DIR ] && [ $ONLY_IDENTIFY -eq 0 ]; then
     echo "### Demultiplexing ### - START: $(date)" >> $PIPELINE_STATUS
     echo -e "Run dir: $RUN_DIR\nSample sheet: $SAMPLE_SHEET" >> $PIPELINE_STATUS
+    echo -e "\nsbatch --parsable -e ${STD_ERR_OUT_DIR}/%A_%x.err -o ${STD_ERR_OUT_DIR}/%A_%x.out \
+        ${SCRIPT_DIR}/0_demultiplexer.sh --run_dir $RUN_DIR --sample_sheet $SAMPLE_SHEET --fastq_dir $FASTQ_DIR \
+        --pipeline_status $PIPELINE_STATUS\n" >> $PIPELINE_STATUS
     DEPENDENCY=$(sbatch --parsable -e ${STD_ERR_OUT_DIR}/%A_%x.err -o ${STD_ERR_OUT_DIR}/%A_%x.out \
         ${SCRIPT_DIR}/0_demultiplexer.sh --run_dir $RUN_DIR --sample_sheet $SAMPLE_SHEET --fastq_dir $FASTQ_DIR \
         --pipeline_status $PIPELINE_STATUS)
-    DEPENDER=$(sbatch --dependency=afterok:$DEPENDENCY -J $PROJECT \
+    echo -e "\nsbatch --parsable --dependency=afterok:$DEPENDENCY -J $PROJECT \
+        -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
+        ${PIPELINE_DIR}/submit_all.sh --step1 ${OPTIONS[@]}\n" $PIPELINE_STATUS
+    DEPENDER=$(sbatch --parsable --dependency=afterok:$DEPENDENCY -J $PROJECT \
         -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
         ${PIPELINE_DIR}/submit_all.sh --step1 ${OPTIONS[@]})
     echo -e "Dependency job array number: $DEPENDENCY\nDepender job number: $DEPENDER" >> $PIPELINE_STATUS
@@ -376,22 +328,21 @@ elif ([ $STEP -eq 0 ] && [ -z $RUN_DIR ] && [ $ONLY_IDENTIFY -eq 0 ]) || ([ $STE
     echo -e "$(date)\nIncrement: $TEMP_ARRAY_INCREMENT\nNew start: $TEMP_ARRAY_START" >> $PIPELINE_STATUS
     
     if [ $TEMP_ARRAY_START -le ${#SAMPLE_ARRAY[@]} ]; then
-        echo -e "\nsbatch --dependency=afterany:$DEPENDENCY -J $PROJECT \
+        echo -e "\nsbatch --parsable --dependency=afterany:$DEPENDENCY -J $PROJECT \
             -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
             ${PIPELINE_DIR}/submit_all.sh --step1 --temp_array_start $TEMP_ARRAY_START ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
-        DEPENDER=$(sbatch --dependency=afterany:$DEPENDENCY -J $PROJECT \
+        DEPENDER=$(sbatch --parsable --dependency=afterany:$DEPENDENCY -J $PROJECT \
             -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
             ${PIPELINE_DIR}/submit_all.sh --step1 --temp_array_start $TEMP_ARRAY_START ${OPTIONS[@]})
-        echo -e "Dependency job array number: $DEPENDENCY\nDepender job number: $DEPENDER" >> $PIPELINE_STATUS
     else
-        echo -e "\nsbatch --dependency=afterany:$DEPENDENCY -J $PROJECT \
+        echo -e "\nsbatch --parsable --dependency=afterany:$DEPENDENCY -J $PROJECT \
             -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
             ${PIPELINE_DIR}/submit_all.sh --step2 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
-        DEPENDER=$(sbatch --dependency=afterany:$DEPENDENCY -J $PROJECT \
+        DEPENDER=$(sbatch --parsable --dependency=afterany:$DEPENDENCY -J $PROJECT \
             -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
             ${PIPELINE_DIR}/submit_all.sh --step2 ${OPTIONS[@]})
-        echo -e "Dependency job array number: $DEPENDENCY\nDepender job number: $DEPENDER" >> $PIPELINE_STATUS
     fi
+    echo -e "Dependency job array number: $DEPENDENCY\nDepender job number: $DEPENDER" >> $PIPELINE_STATUS
 elif [ $STEP -eq 2 ] && [ $ONLY_IDENTIFY -eq 0 ]; then
     KRAKEN_DB_TYPE_ARRAY=( $(echo $KRAKEN_DB_TYPES | sed 's/-/ /g') )
     SAMPLE_COUNT=1
@@ -480,22 +431,21 @@ if ([ $STEP -eq 0 ] && [ $ONLY_IDENTIFY -eq 1 ]) || [ $STEP -eq 2 ]; then
     echo -e "$(date)\nNew start: $TEMP_ARRAY_START\nIncrement: $TEMP_ARRAY_INCREMENT" >> $PIPELINE_STATUS
     
     if [ $TEMP_ARRAY_START -le ${#FASTQ_ARRAY[@]} ]; then
-        echo -e "\nsbatch --dependency=afterany:$DEPENDENCY -J $PROJECT \
+        echo -e "\nsbatch --parsable --dependency=afterany:$DEPENDENCY -J $PROJECT \
             -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
             ${PIPELINE_DIR}/submit_all.sh --step2 --temp_array_start $TEMP_ARRAY_START ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
-        DEPENDER=$(sbatch --dependency=afterany:$DEPENDENCY -J $PROJECT \
+        DEPENDER=$(sbatch --parsable --dependency=afterany:$DEPENDENCY -J $PROJECT \
             -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
             ${PIPELINE_DIR}/submit_all.sh --step2 --temp_array_start $TEMP_ARRAY_START ${OPTIONS[@]})
-        echo -e "Dependency job array number: $DEPENDENCY\nDepender job number: $DEPENDER" >> $PIPELINE_STATUS
     else
-        echo -e "\nsbatch --dependency=afterany:$DEPENDENCY -J $PROJECT \
+        echo -e "\nsbatch --parsable --dependency=afterany:$DEPENDENCY -J $PROJECT \
             -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
             ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]}\n" >> $PIPELINE_STATUS
-        DEPENDER=$(sbatch --dependency=afterany:$DEPENDENCY -J $PROJECT \
+        DEPENDER=$(sbatch --parsable --dependency=afterany:$DEPENDENCY -J $PROJECT \
             -e ${STD_ERR_OUT_DIR}/%A_submit_all_%x.err -o ${STD_ERR_OUT_DIR}/%A_submit_all_%x.out \
             ${PIPELINE_DIR}/submit_all.sh --step3 ${OPTIONS[@]})
-        echo -e "Dependency job array number: $DEPENDENCY\nDepender job number: $DEPENDER" >> $PIPELINE_STATUS
     fi
+    echo -e "Dependency job array number: $DEPENDENCY\nDepender job number: $DEPENDER" >> $PIPELINE_STATUS
 elif [ $STEP -eq 3 ]; then
     BLAST_DB_TYPES_ARRAY=( $(echo $BLAST_DB_TYPES | sed 's/-/ /g') )
     SAMPLE_COUNT=1
