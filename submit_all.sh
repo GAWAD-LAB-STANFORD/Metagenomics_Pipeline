@@ -150,7 +150,7 @@ NCBI_ANNOTATIONS_DIR="/oak/stanford/groups/cgawad/Reference_Files/NCBI_Annotatio
 
 # Ensure we have the required variables set and set other variables
 if ([ -z $FASTQ_DIR ] && [ -z $RESULTS_DIR ]) || [ -z $PROJECT ] || [ -z $PIPELINE_DIR ]; then
-    echo "Variables not supplied correctly. Use -h/--help options for assistance. Ending program..."
+    echo "Variables not supplied correctly. Use -h/--help options for assistance. Exiting with code 1"
     exit 1
 fi
 if [ -z $FASTQ_DIR ]; then
@@ -421,15 +421,16 @@ if ([ $STEP -eq 0 ] && [ $ONLY_IDENTIFY -eq 1 ]) || [ $STEP -eq 2 ]; then
     TEMP_LONG_CONTIG_ARRAY=( ${LONG_CONTIG_ARRAY[@]:$(($TEMP_ARRAY_START - 1)):$TEMP_ARRAY_INCREMENT} )
     TEMP_JOB_COUNT=${#TEMP_LONG_CONTIG_ARRAY[@]}
     echo "Submitting $TEMP_JOB_COUNT jobs for samples $TEMP_ARRAY_START to $(($TEMP_ARRAY_START + ${#TEMP_LONG_CONTIG_ARRAY[@]} - 1))" >> $PIPELINE_STATUS
-    TEMP_LONG_CONTIGS_STRING=$( IFS=$':'; echo "${TEMP_LONG_CONTIG_ARRAY[*]}" )
+    TEMP_LONG_CONTIG_STRING=$( IFS=$':'; echo "${TEMP_LONG_CONTIG_ARRAY[*]}" )
     echo -e "\nsbatch --parsable -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
         --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/2_blast_contigs.sh \
-        $SCRATCH_DIR $TOOLS_DIR $BLAST_DB_TYPES $NCBI_DB_DIR_PREFIX $IDENTIFY \
-        $NUM_ALIGNMENTS $TEMP_LONG_CONTIGS_STRING\n" >> $PIPELINE_STATUS
+        --scratch_dir $SCRATCH_DIR --tools_dir $TOOLS_DIR --blast_db_types_string $BLAST_DB_TYPES \
+        --ncbi_db_dir_prefix $NCBI_DB_DIR_PREFIX --identify $IDENTIFY \
+        --num_alignments $NUM_ALIGNMENTS --long_contig_string $TEMP_LONG_CONTIG_STRING\n" >> $PIPELINE_STATUS
     DEPENDENCY=$(sbatch --parsable -e $STD_ERR_OUT_DIR/%A_%a_%x.err -o $STD_ERR_OUT_DIR/%A_%a_%x.out \
         --array=1-${TEMP_JOB_COUNT} ${SCRIPT_DIR}/2_blast_contigs.sh \
         $SCRATCH_DIR $TOOLS_DIR $BLAST_DB_TYPES $NCBI_DB_DIR_PREFIX $IDENTIFY \
-        $NUM_ALIGNMENTS $TEMP_LONG_CONTIGS_STRING)
+        $NUM_ALIGNMENTS $TEMP_LONG_CONTIG_STRING)
     TEMP_ARRAY_START=$(($TEMP_ARRAY_START + $TEMP_ARRAY_INCREMENT))
     echo -e "$(date)\nNew start: $TEMP_ARRAY_START\nIncrement: $TEMP_ARRAY_INCREMENT" >> $PIPELINE_STATUS
     

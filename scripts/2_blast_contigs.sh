@@ -7,17 +7,43 @@
 #SBATCH --partition=cgawad
 
 START_TIME=$(date +%s)
-SCRATCH_DIR=$1
-TOOLS_DIR=$2
-BLAST_DB_TYPES_ARRAY=( $(echo $3 | sed 's/-/ /g') )
-NCBI_DB_DIR_PREFIX=$4
-IDENTIFY=$5
-NUM_ALIGNMENTS=$6
-LONG_CONTIG_ARRAY=( $(echo $7 | sed 's/:/ /g') )
+SCRIPT_COMMAND="$@"
+while [ "$1" != "" ]; do
+    case $1 in
+        --scratch_dir )             shift
+                                    SCRATCH_DIR=$1
+                                    ;;
+        --tools_dir )               shift
+                                    TOOLS_DIR=$1
+                                    ;;
+        --blast_db_types_string )   shift
+                                    BLAST_DB_TYPES_ARRAY=( $(echo $1 | sed 's/-/ /g') )
+                                    ;;
+        --ncbi_db_dir_prefix )      shift
+                                    NCBI_DB_DIR_PREFIX=$1
+                                    ;;
+        --identify )                shift
+                                    IDENTIFY=$1
+                                    ;;
+        --num_alignments )          shift
+                                    NUM_ALIGNMENTS=$1
+                                    ;;
+        --long_contig_string )      shift
+                                    LONG_CONTIG_ARRAY=( $(echo $1 | sed 's/:/ /g') )
+                                    ;;
+    esac
+    shift
+done
+
+if [ -z $SCRATCH_DIR ] || [ -z $TOOLS_DIR ] || [ -z $BLAST_DB_TYPES_ARRAY ] || [ -z $NCBI_DB_DIR_PREFIX ] || \
+    [ -z $IDENTIFY ] || [ -z $NUM_ALIGNMENTS ] || [ -z $LONG_QUERY_ARRAY ]; then
+    echo "Variables not supplied correctly. Check script for intake parameters. All are required to be specified. Exiting with code 1"
+    exit 1
+fi
+
 CONTIG=${LONG_CONTIG_ARRAY[$(( $SLURM_ARRAY_TASK_ID - 1 ))]}
 SAMPLE=$(echo $CONTIG | sed "s/${IDENTIFY}.//" | sed "s/.long_contigs.fasta//")
-
-echo -e "START: $(date)\nMetagenomics pipeline\nScratch dir: $SCRATCH_DIR\nContig: $CONTIG\nSample: $SAMPLE"
+echo -e "START: $(date)\nMetagenomics Pipeline\nScript command: $SCRIPT_COMMAND\nContig: $CONTIG\nSample: $SAMPLE"
 cd $SCRATCH_DIR
 
 for DB_TYPE in ${BLAST_DB_TYPES_ARRAY[@]}; do

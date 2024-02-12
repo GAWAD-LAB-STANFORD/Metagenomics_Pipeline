@@ -7,22 +7,58 @@
 #SBATCH --partition=cgawad
 
 START_TIME=$(date +%s)
-FASTQ_DIR=$1
-SCRATCH_DIR=$2
-R1_SUFFIX=$3
-R2_SUFFIX=$4
-SKIP_TRIMMOMATIC=$5
-RNA=$6
-REF_FASTA_ARRAY=( $(echo $7 | sed 's/:/ /g') )
-REF_NAME_ARRAY=( $(echo $8 | sed 's/:/ /g') )
-KRAKEN_DB_TYPE_ARRAY=( $(echo $9 | sed 's/-/ /g') )
-KRAKEN_DB_DIR_PREFIX=${10}
-TOOLS_DIR=${12}
-SCRIPT_DIR=${13}
-SAMPLE_ARRAY=( $(echo ${14} | sed 's/:/ /g') )
-SAMPLE=${SAMPLE_ARRAY[$(( $SLURM_ARRAY_TASK_ID - 1 ))]}
+SCRIPT_COMMAND="$@"
+while [ "$1" != "" ]; do
+    case $1 in
+        --fastq_dir )               shift
+                                    FASTQ_DIR=$1
+                                    ;;
+        --scratch_dir )             shift
+                                    SCRATCH_DIR=$1
+                                    ;;
+        --R1_suffix )               shift
+                                    R1_SUFFIX=$1
+                                    ;;
+        --R2_suffix )               shift
+                                    R2_SUFFIX=$1
+                                    ;;
+        --skip_trimmomatic )        shift
+                                    SKIP_TRIMMOMATIC=$1
+                                    ;;
+        --rna )                     shift
+                                    RNA=$1
+                                    ;;
+        --ref_fasta_string )        shift
+                                    REF_FASTA_ARRAY=( $(echo $1 | sed 's/:/ /g') )
+                                    ;;
+        --ref_name_string )         shift
+                                    REF_NAME_ARRAY=( $(echo $1 | sed 's/:/ /g') )
+                                    ;;
+        --kraken_db_types_string )  shift
+                                    KRAKEN_DB_TYPES_ARRAY=( $(echo $1 | sed 's/-/ /g') )
+                                    ;;
+        --kraken_db_dir_prefix )    shift
+                                    KRAKEN_DB_DIR_PREFIX=$1
+                                    ;;
+        --tools_dir )               shift
+                                    TOOLS_DIR=$1
+                                    ;;
+        --sample_string )           shift
+                                    SAMPLE_ARRAY=( $(echo $1 | sed 's/:/ /g') )
+                                    ;;
+    esac
+    shift
+done
 
-echo -e "START: $(date)\nMetagenomics pipeline\nFastq dir: $FASTQ_DIR\nScratch dir: $SCRATCH_DIR\nSample: $SAMPLE"
+if [ -z $FASTQ_DIR ] || [ -z $SCRATCH_DIR ] || [ -z $R1_SUFFIX ] || [ -z $R2_SUFFIX ] || \
+    [ -z $SKIP_TRIMMOMATIC ] || [ -z $RNA ] || [ -z $REF_FASTA_ARRAY ] || [ -z $REF_NAME_ARRAY ] || \
+    [ -z $KRAKEN_DB_TYPES_ARRAY ] || [ -z $KRAKEN_DB_DIR_PREFIX ] || [ -z $TOOLS_DIR ] || [ -z $SAMPLE_ARRAY ]; then
+    echo "Variables not supplied correctly. Check script for intake parameters. All are required to be specified. Exiting with code 1"
+    exit 1
+fi
+
+SAMPLE=${SAMPLE_ARRAY[$(( $SLURM_ARRAY_TASK_ID - 1 ))]}
+echo -e "START: $(date)\nMetagenomics Pipeline\nScript command: $SCRIPT_COMMAND\nSample: $SAMPLE"
 cd $SCRATCH_DIR
 
 ml java/11.0.11 perl python/3.6.1 py-pandas/0.23.0_py36
@@ -134,7 +170,7 @@ echo "### Marking low complexity regions in contigs ### - END: $(date)"
 
 samtools view ${SAMPLE}_ref_filtered.bam > ${SAMPLE}_ref_filtered.sam
 samtools view ${SAMPLE}_no_rhesus.bam > ${SAMPLE}_ref_filtered.sam
-for DB_TYPE in ${KRAKEN_DB_TYPE_ARRAY[@]}; do
+for DB_TYPE in ${KRAKEN_DB_TYPES_ARRAY[@]}; do
     echo "### Identifying matches between unaligned reads and kraken2 $DB_TYPE database ### - START: $(date)"
     kraken2 --db ${KRAKEN_DB_DIR_PREFIX}${DB_TYPE} --threads 4 --output ${SAMPLE}_${DB_TYPE}_kraken_vs_ref_filtered.tsv --paired --gzip-compressed \
         --report ${SAMPLE}_${DB_TYPE}_kraken_report.tsv ${SAMPLE}_ref_filtered${R1_SUFFIX} ${SAMPLE}_ref_filtered${R2_SUFFIX}
@@ -212,8 +248,8 @@ for DB_TYPE in ${KRAKEN_DB_TYPE_ARRAY[@]}; do
     echo "### Consolidating final species files for $DB_TYPE results ### - END: $(date)"
 done
 
-if [ ! -f ${SAMPLE}_${KRAKEN_DB_TYPE_ARRAY[0]}_kraken_report.tsv ]; then
-    echo "Final file ${SAMPLE}_${KRAKEN_DB_TYPE_ARRAY[0]}_kraken_report.tsv not found. Exiting with code 1"
+if [ ! -f ${SAMPLE}_${KRAKEN_DB_TYPES_ARRAY[0]}_kraken_report.tsv ]; then
+    echo "Final file ${SAMPLE}_${KRAKEN_DB_TYPES_ARRAY[0]}_kraken_report.tsv not found. Exiting with code 1"
     exit 1
 fi
 if [ $SKIP_TRIMMOMATIC -eq 0 ]; then
